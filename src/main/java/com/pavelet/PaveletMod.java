@@ -107,9 +107,10 @@ public class PaveletMod implements ModInitializer {
                                 .toList()
                 ));
 
-                // 2. Sync authoritative server gameplay rules
+                // 2. Sync authoritative server gameplay rules (with per-player custom preset permission)
                 if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(handler, com.pavelet.network.s2c.SyncServerConfigPayload.TYPE)) {
-                    sender.sendPacket(com.pavelet.network.s2c.SyncServerConfigPayload.fromConfig(com.pavelet.config.PaveletConfig.getInstance()));
+                    sender.sendPacket(com.pavelet.network.s2c.SyncServerConfigPayload.fromConfig(
+                            com.pavelet.config.PaveletConfig.getInstance(), player));
                 }
 
                 // 3. Sync player configuration data
@@ -122,6 +123,13 @@ public class PaveletMod implements ModInitializer {
 
                 // 5. Sync nearby teammates' active Co-Op plotting/building routes on next server tick
                 server.execute(() -> com.pavelet.server.interaction.ServerCoopBroadcastHelper.syncActiveRoutesToViewer(player));
+            } else if (player != null) {
+                // Vanilla client joining after a prior modded session with a personal preset: revert cleanly to default
+                PlayerPaveletData data = com.pavelet.server.interaction.ServerInteractionHandler.getPlayerData(player);
+                if (data != null && !PathPresetManager.hasPreset(data.activePreset())) {
+                    com.pavelet.server.interaction.ServerInteractionHandler.setPlayerData(
+                            player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
+                }
             }
         });
 

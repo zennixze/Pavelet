@@ -30,10 +30,21 @@ public final class PaletteRowRenderer {
     private PaletteRowRenderer() {}
 
     public static void renderPaletteRows(PaveletPresetScreen screen, int rightX, int startY, int rightW) {
-        renderPaletteRows(screen, rightX, startY, rightW, false);
+        renderPaletteRows(screen, rightX, startY, rightW, false, null);
     }
 
     public static void renderPaletteRows(PaveletPresetScreen screen, int rightX, int startY, int rightW, boolean readOnly) {
+        renderPaletteRows(screen, rightX, startY, rightW, readOnly, null);
+    }
+
+    public static void renderPaletteRows(
+            PaveletPresetScreen screen,
+            int rightX,
+            int startY,
+            int rightW,
+            boolean readOnly,
+            Component lockedTooltip
+    ) {
         screen.paletteIconSlots.clear();
         int palY = startY;
         int maxPalRows = Math.max(1, (screen.height - palY - (screen.activePalette.size() > 1 ? 68 : 48)) / 18);
@@ -58,7 +69,9 @@ public final class PaletteRowRenderer {
             EditBox blockBox = new EditBox(screen.getFont(), rightX, palY, blockBoxW, 16, Component.literal("Block ID"));
             blockBox.setValue(entry.blockId().toString());
             blockBox.setEditable(!readOnly);
-            blockBox.setTooltip(Tooltip.create(Component.literal("Valid placeable block identifier (e.g. minecraft:dirt_path).")));
+            blockBox.setTooltip(Tooltip.create((readOnly && lockedTooltip != null)
+                    ? lockedTooltip
+                    : Component.literal("Valid placeable block identifier (e.g. minecraft:dirt_path).")));
             blockBox.setResponder(val -> {
                 if (readOnly) {
                     return;
@@ -109,7 +122,9 @@ public final class PaletteRowRenderer {
                 }
             };
             pickBtn.active = !readOnly;
-            pickBtn.setTooltip(Tooltip.create(Component.literal("Browse and pick a block visually from modal")));
+            pickBtn.setTooltip(Tooltip.create((readOnly && lockedTooltip != null)
+                    ? lockedTooltip
+                    : Component.literal("Browse and pick a block visually from modal")));
             screen.addRenderableWidgetHelper(pickBtn);
             screen.paletteIconSlots.add(new PaletteIconSlot(pIndex, pickBtn));
 
@@ -134,7 +149,9 @@ public final class PaletteRowRenderer {
                 }
             };
             wSlider.active = !readOnly;
-            wSlider.setTooltip(Tooltip.create(Component.literal("Relative spawn weight/frequency for this block (1 to 100).")));
+            wSlider.setTooltip(Tooltip.create((readOnly && lockedTooltip != null)
+                    ? lockedTooltip
+                    : Component.literal("Relative spawn weight/frequency for this block (1 to 100).")));
             screen.addRenderableWidgetHelper(wSlider);
 
             // Zone Cycle Button
@@ -151,7 +168,9 @@ public final class PaletteRowRenderer {
                     screen.activePresetEdited = true;
                     b.setMessage(Component.literal(nextZone.name()));
                 }
-            }).tooltip(Tooltip.create(Component.literal("Placement Zone: CORE (center road), EDGE (shoulders), BORDER (outer edge), or ANY (everywhere). Click to cycle.")))
+            }).tooltip(Tooltip.create((readOnly && lockedTooltip != null)
+                    ? lockedTooltip
+                    : Component.literal("Placement Zone: CORE (center road), EDGE (shoulders), BORDER (outer edge), or ANY (everywhere). Click to cycle.")))
                     .bounds(rightX + blockBoxW + pickBtnW + weightW + 9, palY, zoneW, 16).build();
             zoneBtn.active = !readOnly;
             screen.addRenderableWidgetHelper(zoneBtn);

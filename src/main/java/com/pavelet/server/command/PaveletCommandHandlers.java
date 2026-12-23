@@ -14,6 +14,7 @@ import com.pavelet.network.s2c.SyncServerConfigPayload;
 import com.pavelet.server.history.CreativePathHistoryManager;
 import com.pavelet.server.interaction.ServerInteractionHandler;
 import com.pavelet.server.permission.PaveletPermissions;
+import com.pavelet.server.session.ServerCustomPresetManager;
 import com.pavelet.server.session.ServerWaypointSession;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
@@ -74,6 +75,7 @@ final class PaveletCommandHandlers {
             context.getSource().sendFailure(Component.literal("§cUnknown preset ID: " + presetId));
             return 0;
         }
+        ServerCustomPresetManager.clearPersonalPreset(player.getUUID());
         setPlayerData(player, getPlayerData(player).withPreset(presetId));
         ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
         if (!session.isEmpty()) {
@@ -150,10 +152,10 @@ final class PaveletCommandHandlers {
 
         MinecraftServer server = context.getSource().getServer();
         if (server != null) {
-            SyncServerConfigPayload configPayload = SyncServerConfigPayload.fromConfig(PaveletConfig.getInstance());
+            PaveletConfig cfg = PaveletConfig.getInstance();
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (ServerPlayNetworking.canSend(p, SyncServerConfigPayload.TYPE)) {
-                    ServerPlayNetworking.send(p, configPayload);
+                    ServerPlayNetworking.send(p, SyncServerConfigPayload.fromConfig(cfg, p));
                 }
             }
         }
@@ -279,8 +281,17 @@ final class PaveletCommandHandlers {
         if (player == null) return 0;
         ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
         PlayerPaveletData data = getPlayerData(player);
-        PathPreset preset = PathPresetManager.getPreset(data.activePreset());
-        return ServerInteractionHandler.handlePathConfirmWithResult(player, session, preset, data.radiusOverride()) ? 1 : 0;
+        ServerCustomPresetManager.ResolvedPreset resolved =
+                ServerCustomPresetManager.resolvePreset(player, data.activePreset());
+        if (resolved.missingOrDisallowed() || resolved.preset() == null) {
+            setPlayerData(player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
+            context.getSource().sendFailure(Component.translatableWithFallback(
+                    "pavelet.hud.personal_preset_unavailable",
+                    "§c[Pavelet] Active personal preset is unavailable or disabled on this server. Reverted to default preset."));
+            return 0;
+        }
+        return ServerInteractionHandler.handlePathConfirmWithResult(
+                player, session, resolved.preset(), data.radiusOverride(), !resolved.isPersonal()) ? 1 : 0;
     }
 
     static int executeClear(CommandContext<CommandSourceStack> context) {
@@ -319,18 +330,26 @@ final class PaveletCommandHandlers {
                             .filter(Objects::nonNull)
                             .toList()
             );
-            var configPayload = SyncServerConfigPayload.fromConfig(PaveletConfig.getInstance());
+            PaveletConfig cfg = PaveletConfig.getInstance();
 
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                boolean revokedPersonal = ServerCustomPresetManager.revalidateOrClearOnReload(p);
                 if (ServerPlayNetworking.canSend(p, SyncPresetsPayload.TYPE)) {
                     ServerPlayNetworking.send(p, presetsPayload);
                 }
                 if (ServerPlayNetworking.canSend(p, SyncServerConfigPayload.TYPE)) {
-                    ServerPlayNetworking.send(p, configPayload);
+                    ServerPlayNetworking.send(p, SyncServerConfigPayload.fromConfig(cfg, p));
                 }
                 PlayerPaveletData data = getPlayerData(p);
-                if (data != null && !PathPresetManager.hasPreset(data.activePreset())) {
+                if (data != null
+                        && !PathPresetManager.hasPreset(data.activePreset())
+                        && !ServerCustomPresetManager.hasMatchingPersonalPreset(p.getUUID(), data.activePreset())) {
                     setPlayerData(p, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
+                    if (revokedPersonal) {
+                        p.sendSystemMessage(Component.translatableWithFallback(
+                                "pavelet.hud.personal_preset_disabled",
+                                "§c[Pavelet] Custom personal presets are disabled on this server."), true);
+                    }
                     ServerWaypointSession session = ServerWaypointSession.getSession(p.getUUID());
                     if (!session.isEmpty()) {
                         ServerInteractionHandler.broadcastCoopWaypoints(p, session, false);

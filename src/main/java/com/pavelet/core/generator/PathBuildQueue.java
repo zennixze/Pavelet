@@ -329,6 +329,24 @@ public class PathBuildQueue {
                     continue;
                 }
 
+                if (task.isPersonalPreset()
+                        && !com.pavelet.server.session.ServerCustomPresetManager.isPlayerAllowedCustomPresets(player)) {
+                    boolean hadUpfrontDeductions = task.hasUpfrontDeductions();
+                    task.cancel(player, resolveOriginWorld(task, serverLevel));
+                    it.remove();
+                    lastSentProgress.remove(playerId);
+                    lastPauseNotifyTick.remove(playerId);
+                    String cancelMsg = hadUpfrontDeductions
+                            ? "§7[§6Pavelet§7] §eCustom personal presets were disabled by the server. Remaining materials refunded."
+                            : "§7[§6Pavelet§7] §eCustom personal presets were disabled by the server.";
+                    player.sendSystemMessage(Component.literal(cancelMsg), true);
+                    ServerInteractionHandler.clearActiveBuildVisual(player);
+                    if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
+                        ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
+                    }
+                    continue;
+                }
+
                 if (task.getDimension() != null && !task.getDimension().equals(serverLevel.dimension())) {
                     boolean hadUpfrontDeductions = task.hasUpfrontDeductions();
                     LevelAccessor originWorld = resolveOriginWorld(task, serverLevel);

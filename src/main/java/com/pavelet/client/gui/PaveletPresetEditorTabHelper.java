@@ -1,11 +1,13 @@
 package com.pavelet.client.gui;
 
 import com.pavelet.client.hud.PaveletHudOverlay;
+import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.data.preset.PlacementZone;
 import com.pavelet.data.preset.PresetDiskIO;
+import com.pavelet.data.preset.PresetValidator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
@@ -28,17 +30,14 @@ import java.util.Set;
  */
 public final class PaveletPresetEditorTabHelper {
 
-    private static final List<String> REPLACEABLE_TAG_PRESETS = List.of(
-            "#pavelet:natural_terrains",
-            "#pavelet:whitelisted_soils",
-            "#c:soils",
-            "#c:stones",
-            "#c:sands",
-            "#c:gravels"
-    );
+    private static final List<String> REPLACEABLE_TAG_PRESETS = PresetValidator.GUI_REPLACEABLE_TAG_LIST;
 
     private static final Component REMOTE_PRESET_LOCKED_TOOLTIP = Component.literal(
             "Managed by the remote server (read-only in multiplayer). You can still select presets to activate."
+    );
+
+    private static final Component SERVER_PRESET_COPY_TOOLTIP = Component.literal(
+            "Server preset (read-only). Click Copy to create an editable personal copy."
     );
 
     private PaveletPresetEditorTabHelper() {}
@@ -51,6 +50,12 @@ public final class PaveletPresetEditorTabHelper {
         String sanitized = (basePath == null || basePath.isBlank())
                 ? "custom_path"
                 : basePath.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_/-]", "_");
+        if (sanitized.length() > 48) {
+            sanitized = sanitized.substring(0, 48).replaceAll("_+$", "");
+            if (sanitized.isBlank()) {
+                sanitized = "custom_path";
+            }
+        }
         Set<Identifier> used = new HashSet<>();
         if (draftPresets != null) {
             for (PathPreset p : draftPresets) {
@@ -59,14 +64,17 @@ public final class PaveletPresetEditorTabHelper {
                 }
             }
         }
+        boolean remoteMerged = PathPresetManager.isRemoteMergedMode();
         Identifier candidate = Identifier.fromNamespaceAndPath("pavelet", sanitized);
-        if (!used.contains(candidate) && !PathPresetManager.hasPreset(candidate)) {
+        if (!used.contains(candidate) && !PathPresetManager.hasClientPreset(candidate)
+                && (!remoteMerged || !PresetDiskIO.presetFileExists(candidate))) {
             return candidate;
         }
         int suffix = 2;
         while (true) {
             candidate = Identifier.fromNamespaceAndPath("pavelet", sanitized + "_" + suffix);
-            if (!used.contains(candidate) && !PathPresetManager.hasPreset(candidate)) {
+            if (!used.contains(candidate) && !PathPresetManager.hasClientPreset(candidate)
+                    && (!remoteMerged || !PresetDiskIO.presetFileExists(candidate))) {
                 return candidate;
             }
             suffix++;
@@ -77,11 +85,26 @@ public final class PaveletPresetEditorTabHelper {
         if (currentTag == null || currentTag.isBlank()) {
             return REPLACEABLE_TAG_PRESETS.get(0);
         }
-        int idx = REPLACEABLE_TAG_PRESETS.indexOf(currentTag.trim());
+        String trimmed = currentTag.trim();
+        // Treat legacy #c:soils as equivalent to Soils (#pavelet:whitelisted_soils) so one click advances to Stones
+        if ("#c:soils".equals(trimmed)) {
+            trimmed = "#pavelet:whitelisted_soils";
+        }
+        int idx = REPLACEABLE_TAG_PRESETS.indexOf(trimmed);
         if (idx < 0) {
             return REPLACEABLE_TAG_PRESETS.get(0);
         }
         return REPLACEABLE_TAG_PRESETS.get((idx + 1) % REPLACEABLE_TAG_PRESETS.size());
+    }
+
+    public static String buildClampedCopyName(String baseName) {
+        String clean = (baseName == null || baseName.isBlank()) ? "Custom Path" : baseName.trim();
+        String suffix = " (Copy)";
+        int maxBaseLen = PresetValidator.MAX_NAME_LENGTH - suffix.length();
+        if (clean.length() > maxBaseLen) {
+            clean = clean.substring(0, maxBaseLen).trim();
+        }
+        return clean + suffix;
     }
 
     public static String formatTagShortLabel(String tag) {
@@ -90,11 +113,10 @@ public final class PaveletPresetEditorTabHelper {
         }
         return switch (tag.trim()) {
             case "#pavelet:natural_terrains" -> "Natural";
-            case "#pavelet:whitelisted_soils" -> "Soils";
-            case "#c:soils" -> "c:soils";
-            case "#c:stones" -> "c:stones";
-            case "#c:sands" -> "c:sands";
-            case "#c:gravels" -> "c:gravels";
+            case "#pavelet:whitelisted_soils", "#c:soils" -> "Soils";
+            case "#c:stones" -> "Stones";
+            case "#c:sands" -> "Sands";
+            case "#c:gravels" -> "Gravels";
             default -> {
                 String clean = tag.startsWith("#") ? tag.substring(1) : tag;
                 int colon = clean.indexOf(':');
@@ -104,8 +126,29 @@ public final class PaveletPresetEditorTabHelper {
         };
     }
 
+    public static Component formatGroundTooltip(String tag) {
+        String clean = (tag == null || tag.isBlank()) ? "#pavelet:natural_terrains" : tag.trim();
+        String desc = switch (clean) {
+            case "#pavelet:natural_terrains" ->
+                    "Replaceable ground: Natural (" + clean + ")\nAll natural Overworld, Nether & End terrain (protects farmland & crafted stone/brick structures).\nClick to cycle.";
+            case "#pavelet:whitelisted_soils", "#c:soils" ->
+                    "Replaceable ground: Soils (" + clean + ")\nGrass, dirt, coarse/rooted dirt, podzol, mycelium, mud, dirt path & moss (protects farmland).\nClick to cycle.";
+            case "#c:stones" ->
+                    "Replaceable ground: Stones (" + clean + ")\nNatural uncut stones only (stone, deepslate, andesite, diorite, granite, tuff).\nClick to cycle.";
+            case "#c:sands" ->
+                    "Replaceable ground: Sands (" + clean + ")\nSand, red sand, and suspicious sand.\nClick to cycle.";
+            case "#c:gravels" ->
+                    "Replaceable ground: Gravels (" + clean + ")\nGravel and suspicious gravel.\nClick to cycle.";
+            default -> "Replaceable ground: " + clean + "\nClick to cycle.";
+        };
+        return Component.literal(desc);
+    }
+
     public static void initPresetsTab(PaveletPresetScreen screen) {
-        boolean readOnly = screen.isRemoteServerPresetsLocked();
+        boolean remoteAuthoritative = screen.isRemoteAuthoritativeServer();
+        boolean allPresetsLocked = screen.isRemoteServerPresetsLocked();
+        boolean readOnlySelected = screen.isSelectedPresetReadOnly();
+        boolean canCreatePersonal = !allPresetsLocked;
         int leftWidth = Math.max(105, Math.min(145, screen.width * 3 / 10));
         int listTop = 46;
         int listHeight = screen.height - 76;
@@ -125,8 +168,10 @@ public final class PaveletPresetEditorTabHelper {
             final int index = i + screen.presetPageOffset;
             PathPreset p = screen.presets.get(index);
             boolean isSelected = (index == screen.selectedIndex);
+            boolean isPersonalEntry = remoteAuthoritative && !PathPresetManager.isServerPreset(p.id());
             String displayName = PaveletHudOverlay.resolvePresetDisplayName(p, p.id());
-            String title = (isSelected ? "▶ " : "") + displayName;
+            String prefix = (isSelected ? "▶ " : "") + (isPersonalEntry ? "★ " : "");
+            String title = prefix + displayName;
             int maxTextW = btnW - 8;
             if (screen.getFont().width(title) > maxTextW) {
                 while (title.length() > 2 && screen.getFont().width(title + "..") > maxTextW) {
@@ -135,13 +180,16 @@ public final class PaveletPresetEditorTabHelper {
                 title = title + "..";
             }
 
+            String tooltipOrigin = remoteAuthoritative
+                    ? (isPersonalEntry ? " [Personal]" : " [Server]")
+                    : "";
             screen.addRenderableWidgetHelper(Button.builder(Component.literal(title), b -> {
                 screen.commitCurrentDraftToMemory();
                 screen.selectedIndex = index;
                 screen.activePresetSelectionChanged = true;
                 screen.loadSelectedPresetState();
                 screen.refreshScreen();
-            }).tooltip(Tooltip.create(Component.literal("Select preset: " + displayName + " (" + p.id() + ")")))
+            }).tooltip(Tooltip.create(Component.literal("Select preset: " + displayName + " (" + p.id() + ")" + tooltipOrigin)))
                     .bounds(8, btnY, btnW, 18).build());
 
             btnY += 19;
@@ -204,10 +252,12 @@ public final class PaveletPresetEditorTabHelper {
             screen.sortDraftPresetsPreservingSelection(newId);
             screen.loadSelectedPresetState();
             screen.refreshScreen();
-        }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
-                : Component.literal("Create a new custom path preset (saved on Save & Apply).")))
+        }).tooltip(Tooltip.create(!canCreatePersonal ? REMOTE_PRESET_LOCKED_TOOLTIP
+                : Component.literal(remoteAuthoritative
+                        ? "Create a new personal custom path preset (saved locally & synced on Save & Apply)."
+                        : "Create a new custom path preset (saved on Save & Apply).")))
                 .bounds(x1, actionBtnY, leftBtnW, 18).build();
-        newBtn.active = !readOnly;
+        newBtn.active = canCreatePersonal;
         screen.addRenderableWidgetHelper(newBtn);
 
         Button copyBtn = Button.builder(Component.literal("Copy"), b -> {
@@ -215,20 +265,40 @@ public final class PaveletPresetEditorTabHelper {
                 screen.commitCurrentDraftToMemory();
                 PathPreset cur = screen.presets.get(screen.selectedIndex);
                 Identifier copyId = generateUniquePresetId(cur.id().getPath() + "_copy", screen.presets);
+                String copyName = buildClampedCopyName(cur.name());
+                String safeTag = (remoteAuthoritative && !PresetValidator.isSafeReplaceableTag(cur.replaceableTag()))
+                        ? "#pavelet:natural_terrains"
+                        : cur.replaceableTag();
+                Identifier safeFill = (remoteAuthoritative && !PresetValidator.isAllowedPaletteBlock(cur.fillBlock()))
+                        ? Identifier.fromNamespaceAndPath("minecraft", "dirt")
+                        : cur.fillBlock();
+                double safeNoise = Math.clamp(cur.noiseScale(), PresetValidator.MIN_NOISE_SCALE, PresetValidator.MAX_NOISE_SCALE);
+                List<PaletteEntry> copiedPalette = new ArrayList<>();
+                for (PaletteEntry entry : cur.palette()) {
+                    if (copiedPalette.size() >= PresetValidator.MAX_PALETTE_ENTRIES) {
+                        break;
+                    }
+                    if (!remoteAuthoritative || PresetValidator.isAllowedPaletteBlock(entry.blockId())) {
+                        copiedPalette.add(entry);
+                    }
+                }
+                if (copiedPalette.isEmpty()) {
+                    copiedPalette.add(new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "dirt_path"), 100.0, PlacementZone.ANY));
+                }
                 PathPreset copy = new PathPreset(
                         copyId,
                         1,
-                        cur.name() + " (Copy)",
+                        copyName,
                         "preset.pavelet." + copyId.getPath(),
                         (long) (Math.random() * 100000L),
                         cur.defaultRadius(),
-                        cur.noiseScale(),
+                        safeNoise,
                         cur.edgeJitter(),
-                        cur.replaceableTag(),
-                        cur.fillBlock(),
+                        safeTag,
+                        safeFill,
                         cur.terraformSteepSections(),
                         cur.clearFoliage(),
-                        new ArrayList<>(cur.palette())
+                        copiedPalette
                 );
                 screen.presets.add(copy);
                 screen.dirtyPresetIds.add(copyId);
@@ -238,16 +308,20 @@ public final class PaveletPresetEditorTabHelper {
                 screen.loadSelectedPresetState();
                 screen.refreshScreen();
             }
-        }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
-                : Component.literal("Duplicate the selected preset into a new custom preset.")))
+        }).tooltip(Tooltip.create(!canCreatePersonal ? REMOTE_PRESET_LOCKED_TOOLTIP
+                : Component.literal(remoteAuthoritative
+                        ? "Duplicate the selected preset into an editable personal preset."
+                        : "Duplicate the selected preset into a new custom preset.")))
                 .bounds(x2, actionBtnY, leftBtnW, 18).build();
-        copyBtn.active = !readOnly && !screen.presets.isEmpty();
+        copyBtn.active = canCreatePersonal && !screen.presets.isEmpty();
         screen.addRenderableWidgetHelper(copyBtn);
 
         PathPreset selectedPreset = (!screen.presets.isEmpty() && screen.selectedIndex >= 0 && screen.selectedIndex < screen.presets.size())
                 ? screen.presets.get(screen.selectedIndex) : null;
         boolean isBuiltin = selectedPreset != null && PathPresetManager.isBuiltinPreset(selectedPreset.id());
         boolean isDatapack = selectedPreset != null && PathPresetManager.isDatapackPreset(selectedPreset.id());
+        boolean isServerOwned = remoteAuthoritative && selectedPreset != null && PathPresetManager.isServerPreset(selectedPreset.id());
+        Component lockedFieldTooltip = allPresetsLocked ? REMOTE_PRESET_LOCKED_TOOLTIP : SERVER_PRESET_COPY_TOOLTIP;
 
         if (isBuiltin) {
             Button resetBtn = Button.builder(Component.literal("Reset"), b -> {
@@ -274,17 +348,19 @@ public final class PaveletPresetEditorTabHelper {
                             Component.literal("Cancel")
                     ));
                 }
-            }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
+            }).tooltip(Tooltip.create(remoteAuthoritative ? lockedFieldTooltip
                     : Component.literal("Built-in preset cannot be deleted. Click to restore its default JAR configuration.")))
                     .bounds(x3, actionBtnY, btn3W, 18).build();
-            resetBtn.active = !readOnly;
+            resetBtn.active = !remoteAuthoritative;
             screen.addRenderableWidgetHelper(resetBtn);
         } else {
             String deleteLabel = btn3W < 34 ? "Del" : "Delete";
-            boolean canDelete = !readOnly && !isDatapack && screen.presets.size() > 1 && selectedPreset != null;
+            boolean canDelete = !readOnlySelected && !isServerOwned && !isDatapack && screen.presets.size() > 1 && selectedPreset != null;
             Component deleteTooltip;
-            if (readOnly) {
+            if (allPresetsLocked) {
                 deleteTooltip = REMOTE_PRESET_LOCKED_TOOLTIP;
+            } else if (isServerOwned) {
+                deleteTooltip = SERVER_PRESET_COPY_TOOLTIP;
             } else if (isDatapack) {
                 deleteTooltip = Component.literal("Datapack preset cannot be deleted in-game. Click Copy to customize a local copy.");
             } else if (screen.presets.size() <= 1) {
@@ -330,9 +406,21 @@ public final class PaveletPresetEditorTabHelper {
             int rightY = 46;
             int rightW = screen.width - rightX - 12;
 
-            if (readOnly) {
+            if (allPresetsLocked) {
                 Component banner = Component.literal("Remote Server — Presets are read-only (select to activate)")
                         .withStyle(ChatFormatting.YELLOW);
+                screen.addRenderable(new StringWidget(rightX, rightY - 2, rightW, 11, banner, screen.getFont()));
+                rightY += 12;
+            } else if (remoteAuthoritative && isServerOwned) {
+                Component banner = Component.literal("Server Preset (read-only) — Click Copy to customize")
+                        .withStyle(ChatFormatting.YELLOW);
+                screen.addRenderable(new StringWidget(rightX, rightY - 2, rightW, 11, banner, screen.getFont()));
+                rightY += 12;
+            } else if (remoteAuthoritative) {
+                boolean syncedToServer = PaveletServerState.canSyncPersonalPresetToServer();
+                Component banner = syncedToServer
+                        ? Component.literal("Personal Preset (editable — synced to server)").withStyle(ChatFormatting.GREEN)
+                        : Component.literal("Personal Preset (editable — Visual Blueprint)").withStyle(ChatFormatting.AQUA);
                 screen.addRenderable(new StringWidget(rightX, rightY - 2, rightW, 11, banner, screen.getFont()));
                 rightY += 12;
             }
@@ -342,15 +430,16 @@ public final class PaveletPresetEditorTabHelper {
             int nameLabelW = screen.getFont().width(nameLabelComp) + 4;
             screen.addRenderable(new StringWidget(rightX, rightY + 3, screen.getFont().width(nameLabelComp), 12, nameLabelComp, screen.getFont()));
             screen.nameInput = new EditBox(screen.getFont(), rightX + nameLabelW, rightY, rightW - nameLabelW, 16, Component.literal("Preset Name"));
+            screen.nameInput.setMaxLength(PresetValidator.MAX_NAME_LENGTH);
             screen.nameInput.setValue(screen.activeName);
-            screen.nameInput.setEditable(!readOnly);
+            screen.nameInput.setEditable(!readOnlySelected);
             screen.nameInput.setResponder(val -> {
-                if (!readOnly) {
+                if (!readOnlySelected) {
                     screen.activeName = val;
                     screen.activePresetEdited = true;
                 }
             });
-            screen.nameInput.setTooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
+            screen.nameInput.setTooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
                     : Component.literal("Display name for this preset shown in game and in /pavelet preset commands.")));
             screen.addRenderableWidgetHelper(screen.nameInput);
 
@@ -367,16 +456,16 @@ public final class PaveletPresetEditorTabHelper {
 
                 @Override
                 protected void applyValue() {
-                    if (!readOnly) {
+                    if (!readOnlySelected) {
                         screen.activeRadius = 1 + (int) Math.round(this.value * 4.0);
                         screen.activePresetEdited = true;
                         screen.activeRadiusEdited = true;
                     }
                 }
             };
-            radiusSlider.setTooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
+            radiusSlider.setTooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
                     : Component.literal("Default road width in blocks when selecting this preset (1 to 5).")));
-            radiusSlider.active = !readOnly;
+            radiusSlider.active = !readOnlySelected;
             screen.addRenderableWidgetHelper(radiusSlider);
 
             var jitterSlider = new AbstractSliderButton(rightX + halfRightW + 6, rightY, halfRightW, 17,
@@ -388,53 +477,55 @@ public final class PaveletPresetEditorTabHelper {
 
                 @Override
                 protected void applyValue() {
-                    if (!readOnly) {
+                    if (!readOnlySelected) {
                         screen.activeJitter = Math.round(this.value * 20.0) / 20.0;
                         screen.activePresetEdited = true;
                     }
                 }
             };
-            jitterSlider.setTooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
+            jitterSlider.setTooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
                     : Component.literal("Organic edge waviness and width variation (0.00 = straight, 1.00 = highly jagged).")));
-            jitterSlider.active = !readOnly;
+            jitterSlider.active = !readOnlySelected;
             screen.addRenderableWidgetHelper(jitterSlider);
 
-            // Foliage, Terraform, & Replaceable Tag Toggles (3 compact buttons in 1 row)
+            // Foliage, Terraform, & Replaceable Ground Toggles (3 compact buttons in 1 row; Ground gets extra width)
             rightY += 20;
             int gap = 4;
-            int thirdW = Math.max(48, (rightW - 2 * gap) / 3);
-            int third3W = rightW - 2 * (thirdW + gap);
+            int availRowW = rightW - 2 * gap;
+            int foliageW = Math.max(48, (availRowW * 31) / 100);
+            int steepW = Math.max(46, (availRowW * 28) / 100);
+            int groundW = Math.max(54, availRowW - foliageW - steepW);
 
             Button foliageBtn = Button.builder(Component.literal("Foliage: " + (screen.activeClearFoliage ? "ON" : "OFF")), b -> {
                 screen.activeClearFoliage = !screen.activeClearFoliage;
                 screen.activePresetEdited = true;
                 b.setMessage(Component.literal("Foliage: " + (screen.activeClearFoliage ? "ON" : "OFF")));
-            }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
+            }).tooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
                     : Component.literal("Automatically clear grass, flowers, double-tall plants, and snow layers above the path corridor.")))
-                    .bounds(rightX, rightY, thirdW, 17).build();
-            foliageBtn.active = !readOnly;
+                    .bounds(rightX, rightY, foliageW, 17).build();
+            foliageBtn.active = !readOnlySelected;
             screen.addRenderableWidgetHelper(foliageBtn);
 
             Button terraformBtn = Button.builder(Component.literal("Steep: " + (screen.activeTerraform ? "ON" : "OFF")), b -> {
                 screen.activeTerraform = !screen.activeTerraform;
                 screen.activePresetEdited = true;
                 b.setMessage(Component.literal("Steep: " + (screen.activeTerraform ? "ON" : "OFF")));
-            }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
+            }).tooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
                     : Component.literal("Allow paving across steep terrain slopes (Delta Y >= 2). Disable to skip steep cliffs.")))
-                    .bounds(rightX + thirdW + gap, rightY, thirdW, 17).build();
-            terraformBtn.active = !readOnly;
+                    .bounds(rightX + foliageW + gap, rightY, steepW, 17).build();
+            terraformBtn.active = !readOnlySelected;
             screen.addRenderableWidgetHelper(terraformBtn);
 
-            Button tagBtn = Button.builder(Component.literal("Tag: " + formatTagShortLabel(screen.activeReplaceableTag)), b -> {
+            Button groundBtn = Button.builder(Component.literal("Ground: " + formatTagShortLabel(screen.activeReplaceableTag)), b -> {
                 screen.activeReplaceableTag = cycleReplaceableTag(screen.activeReplaceableTag);
                 screen.activePresetEdited = true;
-                b.setMessage(Component.literal("Tag: " + formatTagShortLabel(screen.activeReplaceableTag)));
-                b.setTooltip(Tooltip.create(Component.literal("Replaceable ground tag: " + screen.activeReplaceableTag + "\nClick to cycle.")));
-            }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
-                    : Component.literal("Replaceable ground tag: " + screen.activeReplaceableTag + "\nClick to cycle.")))
-                    .bounds(rightX + (thirdW + gap) * 2, rightY, third3W, 17).build();
-            tagBtn.active = !readOnly;
-            screen.addRenderableWidgetHelper(tagBtn);
+                b.setMessage(Component.literal("Ground: " + formatTagShortLabel(screen.activeReplaceableTag)));
+                b.setTooltip(Tooltip.create(formatGroundTooltip(screen.activeReplaceableTag)));
+            }).tooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
+                    : formatGroundTooltip(screen.activeReplaceableTag)))
+                    .bounds(rightX + foliageW + gap + steepW + gap, rightY, groundW, 17).build();
+            groundBtn.active = !readOnlySelected;
+            screen.addRenderableWidgetHelper(groundBtn);
 
             // Palette Header Section (Native StringWidget)
             rightY += 20;
@@ -442,7 +533,7 @@ public final class PaveletPresetEditorTabHelper {
 
             // Palette Blocks List
             int paletteStartY = rightY + 13;
-            PaletteRowRenderer.renderPaletteRows(screen, rightX, paletteStartY, rightW, readOnly);
+            PaletteRowRenderer.renderPaletteRows(screen, rightX, paletteStartY, rightW, readOnlySelected, lockedFieldTooltip);
 
             // Bottom row of Right Panel: [+ Add Block] & [🔍 Pick]
             int addBlockY = screen.height - 48;
@@ -452,7 +543,7 @@ public final class PaveletPresetEditorTabHelper {
 
             screen.newBlockInput = new EditBox(screen.getFont(), rightX, addBlockY, addBoxW, 16, Component.literal("New Block"));
             screen.newBlockInput.setHint(Component.literal("e.g. stone_bricks"));
-            screen.newBlockInput.setEditable(!readOnly);
+            screen.newBlockInput.setEditable(!readOnlySelected);
             screen.newBlockInput.setResponder(val -> {
                 String trimmed = val.trim();
                 if (trimmed.isBlank()) {
@@ -464,11 +555,15 @@ public final class PaveletPresetEditorTabHelper {
                 boolean valid = parsed != null && BlockPickerHelper.isAllowedPaletteBlock(parsed);
                 screen.newBlockInput.setTextColor(valid ? EditBox.DEFAULT_TEXT_COLOR : 0xFFFF5555);
             });
-            screen.newBlockInput.setTooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
+            screen.newBlockInput.setTooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
                     : Component.literal("Enter a valid placeable block identifier to add to this palette.")));
             screen.addRenderableWidgetHelper(screen.newBlockInput);
 
+            boolean atMaxPalette = screen.activePalette.size() >= PresetValidator.MAX_PALETTE_ENTRIES;
             Button addBtn = Button.builder(Component.literal("+ Add"), b -> {
+                if (screen.activePalette.size() >= PresetValidator.MAX_PALETTE_ENTRIES) {
+                    return;
+                }
                 String val = (screen.newBlockInput != null) ? screen.newBlockInput.getValue().trim() : "";
                 if (!val.isBlank()) {
                     if (!val.contains(":")) val = "minecraft:" + val;
@@ -484,24 +579,33 @@ public final class PaveletPresetEditorTabHelper {
                                         net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), 0.5F));
                     }
                 }
-            }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
-                    : Component.literal("Add the specified valid block into this preset's palette.")))
+            }).tooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
+                    : Component.literal(atMaxPalette
+                            ? "Maximum of " + PresetValidator.MAX_PALETTE_ENTRIES + " palette entries reached."
+                            : "Add the specified valid block into this preset's palette.")))
                     .bounds(rightX + addBoxW + 3, addBlockY, addBtnW, 16).build();
-            addBtn.active = !readOnly;
+            addBtn.active = !readOnlySelected && !atMaxPalette;
             screen.addRenderableWidgetHelper(addBtn);
 
             Button pickBtn = Button.builder(Component.literal("🔍 Pick"), b -> {
+                if (screen.activePalette.size() >= PresetValidator.MAX_PALETTE_ENTRIES) {
+                    return;
+                }
                 if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
                     screen.getMinecraftInstance().gui.setScreen(new BlockPickerScreen(screen, pickedId -> {
-                        screen.activePalette.add(new PaletteEntry(pickedId, 25.0, PlacementZone.EDGE));
-                        screen.activePresetEdited = true;
-                        screen.refreshScreen();
+                        if (screen.activePalette.size() < PresetValidator.MAX_PALETTE_ENTRIES) {
+                            screen.activePalette.add(new PaletteEntry(pickedId, 25.0, PlacementZone.EDGE));
+                            screen.activePresetEdited = true;
+                            screen.refreshScreen();
+                        }
                     }));
                 }
-            }).tooltip(Tooltip.create(readOnly ? REMOTE_PRESET_LOCKED_TOOLTIP
-                    : Component.literal("Browse and pick a block visually from modal to add to palette.")))
+            }).tooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
+                    : Component.literal(atMaxPalette
+                            ? "Maximum of " + PresetValidator.MAX_PALETTE_ENTRIES + " palette entries reached."
+                            : "Browse and pick a block visually from modal to add to palette.")))
                     .bounds(rightX + addBoxW + addBtnW + 6, addBlockY, pickBtnW, 16).build();
-            pickBtn.active = !readOnly;
+            pickBtn.active = !readOnlySelected && !atMaxPalette;
             screen.addRenderableWidgetHelper(pickBtn);
         }
     }

@@ -16,6 +16,9 @@ import com.pavelet.server.history.CreativePathHistoryManager;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.dedicated.DedicatedServer;
@@ -74,8 +77,8 @@ public final class DedicatedServerClientGameTests {
                 assertTrue(PaveletServerState.isServerAuthoritative(),
                         "Dedicated Pavelet server must connect in FULL_SERVER mode");
 
-                // M-04: Remote Server GUI Read-Only Locking (Tab 1 Presets & Tab 3 Gameplay 2 pages)
-                verifyRemoteGuiLocksAndSelectPreset(context, conn);
+                // M-04: Remote Server GUI Read-Only Locking + Personal Custom Presets (both enabled & disabled server rules)
+                verifyRemoteGuiLocksAndSelectPreset(context, server, conn);
 
                 // M-07: Console /pavelet reload, defaultTool, non-OP rejection, & deleted preset fallback
                 verifyConsoleReloadNonOpAndFallback(context, server, conn);
@@ -115,24 +118,41 @@ public final class DedicatedServerClientGameTests {
 
     private static void verifyRemoteGuiLocksAndSelectPreset(
             ClientGameTestContext context,
+            TestDedicatedServerContext server,
             TestDedicatedServerConnection conn
     ) {
-        LOGGER.info("[Pavelet GameTest] M-04: Verifying Remote Server read-only locks in Presets & Gameplay tabs");
+        LOGGER.info("[Pavelet GameTest] M-04: Verifying Remote Server read-only locks & Personal Custom Presets");
+
+        // --- Part 1: Default server config (allowCustomPlayerPresets = true) ---
+        // Server presets are read-only, + New & Copy remain active, and all 12 Gameplay rules are locked.
         context.setScreen(() -> new PaveletPresetScreen(null));
         context.waitForScreen(PaveletPresetScreen.class);
         context.waitTicks(2);
 
-        // Tab 1 Presets: read-only banner, edit buttons inactive, selecting preset still active
-        assertTrue(screenContainsText(context, "Remote Server — Presets are read-only"),
-                "Remote server Tab 1 must show read-only banner");
-        assertFalse(isButtonActive(context, "+ New"), "Remote server must lock + New button");
-        assertFalse(isButtonActive(context, "Copy"), "Remote server must lock Copy button");
-        assertFalse(isButtonActive(context, "Reset"), "Remote server must lock Reset button on built-in preset");
-        assertFalse(isSliderActive(context, "Radius:"), "Remote server must lock preset Radius slider");
-        assertFalse(isSliderActive(context, "Jitter:"), "Remote server must lock preset Jitter slider");
+        assertTrue(screenContainsText(context, "Server Preset (read-only) — Click Copy to customize"),
+                "Remote server Tab 1 with allowCustomPlayerPresets=true must show Server Preset read-only banner");
+        assertTrue(isButtonActive(context, "+ New"), "Remote server with allowCustomPlayerPresets=true must allow + New");
+        assertTrue(isButtonActive(context, "Copy"), "Remote server with allowCustomPlayerPresets=true must allow Copy");
+        assertFalse(isButtonActive(context, "Reset"), "Remote server must lock Reset button on server built-in preset");
+        assertFalse(isSliderActive(context, "Radius:"), "Remote server must lock preset Radius slider on server preset");
+        assertFalse(isSliderActive(context, "Jitter:"), "Remote server must lock preset Jitter slider on server preset");
 
-        // Select Stone Cobble Road (still permitted in remote server read-only mode)
+        // Copy Stone Cobble Road into an editable personal preset and add a non-terrain block (deepslate_bricks) to its palette
         clickButtonContaining(context, "Stone Cobble Road");
+        clickButtonExact(context, "Copy");
+        assertTrue(screenContainsText(context, "Personal Preset (editable — synced to server)"),
+                "Copied personal preset on remote server must show editable synced banner");
+        assertTrue(isSliderActive(context, "Radius:"), "Personal preset Radius slider must be editable");
+        assertTrue(isSliderActive(context, "Jitter:"), "Personal preset Jitter slider must be editable");
+        assertTrue(isButtonActive(context, "Delete"), "Personal preset Delete button must be active");
+        context.runOnClient(client -> {
+            Screen screen = client.gui.screen();
+            List<EditBox> boxes = getEditBoxes(screen);
+            assertTrue(!boxes.isEmpty(), "Presets tab must contain New Block EditBox");
+            boxes.get(boxes.size() - 1).setValue("minecraft:deepslate_bricks");
+        });
+        context.waitTick();
+        clickButtonExact(context, "+ Add");
 
         // Tab 3 Gameplay Page 1/2: 5 server rules locked, Default Radius slider active
         clickButtonContaining(context, "Gameplay");
@@ -145,10 +165,7 @@ public final class DedicatedServerClientGameTests {
         assertFalse(isSliderActive(context, "Max Segment Length"), "Max Segment Length must be locked");
         assertFalse(isSliderActive(context, "Max Total Path Length"), "Max Total Path Length must be locked");
 
-        // Change player's Default Radius to 4
-        setSliderFraction(context, "Default Radius", 0.75);
-
-        // Tab 3 Gameplay Page 2/2: remaining 6 server rules all locked (total 11 server rules!)
+        // Tab 3 Gameplay Page 2/2: remaining 7 server rules all locked (total 12 server rules!)
         clickButtonExact(context, "▶");
         assertFalse(isButtonActive(context, "Survival Proximity Mode"), "Survival Proximity Mode must be locked");
         assertFalse(isButtonActive(context, "Require Correct Tool Type"), "Require Correct Tool Type must be locked");
@@ -156,9 +173,110 @@ public final class DedicatedServerClientGameTests {
         assertFalse(isSliderActive(context, "Survival Blocks Per Second"), "Survival Blocks Per Second must be locked");
         assertFalse(isButtonActive(context, "Protect Core Zone"), "Protect Core Zone must be locked");
         assertFalse(isButtonActive(context, "Survival Auto-Build"), "Survival Auto-Build must be locked");
+        assertFalse(isButtonActive(context, "Custom Player Presets"), "Custom Player Presets must be locked");
         captureScreenshot(context, "12_gui_remote_server_locked");
 
-        // Save & Apply -> syncs selected preset & radius 4 to dedicated server
+        // Save & Apply -> saves personal preset locally & syncs to dedicated server via SyncCustomPresetPayload
+        clickButtonExact(context, "Save & Apply");
+        context.waitForScreen(null);
+        syncPackets(conn);
+        context.waitTicks(3);
+
+        Identifier personalPresetId = context.computeOnClient(c -> ClientInteractionHandler.getPlayerData(c.player).activePreset());
+        assertTrue(personalPresetId != null && personalPresetId.getPath().contains("stone_cobble_road_copy"),
+                "Personal preset copy must sync as activePreset on dedicated server, got " + personalPresetId);
+        assertTrue(PathPresetManager.isPersonalLocalPreset(personalPresetId),
+                "Copied preset must be tracked in personal local preset store");
+        assertFalse(PathPresetManager.hasPreset(personalPresetId),
+                "Personal preset must NOT pollute server-side PathPresetManager.PRESETS");
+
+        // Build with the personal preset in Creative over grass + deepslate_bricks + stone_bricks + farmland:
+        // grass must be paved, while deepslate_bricks, stone_bricks (both in palette!), and farmland must remain UNTOUCHED
+        int groundY = server.computeOnServer(s -> conn.getServerPlayer().blockPosition().below().getY());
+        prepareGrassArena(server, 28, 48, -6, 6, groundY);
+        server.runOnServer(mcServer -> {
+            ServerLevel level = mcServer.overworld();
+            for (int x = 34; x <= 36; x++) {
+                for (int z = -2; z <= 2; z++) {
+                    level.setBlock(new BlockPos(x, groundY, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+                }
+            }
+            var moistFarmland = Blocks.FARMLAND.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.MOISTURE, 7);
+            for (int z = -2; z <= 2; z++) {
+                level.setBlock(new BlockPos(37, groundY, z), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+                level.setBlock(new BlockPos(38, groundY, z), moistFarmland, 3);
+            }
+            ServerPlayer sp = conn.getServerPlayer();
+            sp.getInventory().setItem(0, new ItemStack(Items.WOODEN_SHOVEL));
+            sp.getInventory().setSelectedSlot(0);
+        });
+        server.runCommand("gamemode creative @a");
+        runPlayerCommand(server, "pvl on");
+        runPlayerCommand(server, "pvl radius 2");
+        selectHotbarSlot(context, server, conn, 0);
+
+        placeWaypointByClick(context, server, conn, 29.5, groundY, 0.5, new BlockPos(31, groundY, 0));
+        placeWaypointByClick(context, server, conn, 44.5, groundY, 0.5, new BlockPos(43, groundY, 0));
+        sleepWallClock(600);
+        runPlayerCommand(server, "pvl confirm");
+        waitUntilBuildCompletes(context, server, conn);
+
+        int pavedGrass = countBlocks(server, 30, 33, -2, 2, groundY, s -> !s.is(Blocks.GRASS_BLOCK));
+        int intactDeepslateBricks = countBlocks(server, 34, 36, -2, 2, groundY, s -> s.is(Blocks.DEEPSLATE_BRICKS));
+        int intactStoneBricks = countBlocks(server, 37, 37, -2, 2, groundY, s -> s.is(Blocks.STONE_BRICKS));
+        int intactFarmland = countBlocks(server, 38, 38, -2, 2, groundY, s -> s.is(Blocks.FARMLAND));
+        assertTrue(pavedGrass >= 4, "Personal preset must pave natural grass terrain on dedicated server, got " + pavedGrass);
+        assertEquals(15, intactDeepslateBricks,
+                "Personal preset strict-terrain mode must NEVER overwrite player deepslate_bricks structures even when in palette");
+        assertEquals(5, intactStoneBricks,
+                "Cleaned #c:stones / #pavelet:natural_terrains must NEVER overwrite player stone_bricks structures");
+        assertEquals(5, intactFarmland,
+                "Cleaned #c:soils / isProtectedStructure must NEVER overwrite player farmland");
+
+        // Delete the temporary personal preset via GUI (auto-selected as activePreset) so local config dir stays clean
+        context.setScreen(() -> new PaveletPresetScreen(null));
+        context.waitForScreen(PaveletPresetScreen.class);
+        context.waitTicks(2);
+        assertTrue(screenContainsText(context, "Personal Preset (editable — synced to server)"),
+                "Reopening GUI with active personal preset must auto-select it as editable");
+        clickButtonExact(context, "Delete");
+        context.waitForScreen(ConfirmScreen.class);
+        clickButtonExact(context, "Delete");
+        context.waitForScreen(PaveletPresetScreen.class);
+        clickButtonExact(context, "Save & Apply");
+        context.waitForScreen(null);
+        syncPackets(conn);
+        context.waitTicks(2);
+        assertFalse(PathPresetManager.hasClientPreset(personalPresetId),
+                "Deleted personal preset must be removed from client store and disk");
+
+        // --- Part 2: Server disables allowCustomPlayerPresets = false -> full read-only lock ---
+        server.runOnServer(mcServer -> {
+            PaveletConfig cfg = PaveletConfig.getInstance();
+            cfg.allowCustomPlayerPresets = false;
+            PaveletConfig.save();
+        });
+        server.runCommand("pavelet reload");
+        syncPackets(conn);
+        context.waitTicks(3);
+
+        context.setScreen(() -> new PaveletPresetScreen(null));
+        context.waitForScreen(PaveletPresetScreen.class);
+        context.waitTicks(2);
+
+        assertTrue(screenContainsText(context, "Remote Server — Presets are read-only"),
+                "Remote server Tab 1 with allowCustomPlayerPresets=false must show full read-only banner");
+        assertFalse(isButtonActive(context, "+ New"), "allowCustomPlayerPresets=false must lock + New button");
+        assertFalse(isButtonActive(context, "Copy"), "allowCustomPlayerPresets=false must lock Copy button");
+        assertFalse(isButtonActive(context, "Reset"), "allowCustomPlayerPresets=false must lock Reset button");
+        assertFalse(isSliderActive(context, "Radius:"), "allowCustomPlayerPresets=false must lock preset Radius slider");
+        assertFalse(isSliderActive(context, "Jitter:"), "allowCustomPlayerPresets=false must lock preset Jitter slider");
+
+        // Select Stone Cobble Road (still permitted) & adjust Default Radius to 4
+        clickButtonContaining(context, "Stone Cobble Road");
+        clickButtonContaining(context, "Gameplay");
+        setSliderFraction(context, "Default Radius", 0.75);
         clickButtonExact(context, "Save & Apply");
         context.waitForScreen(null);
         syncPackets(conn);
@@ -169,6 +287,16 @@ public final class DedicatedServerClientGameTests {
                 "Selecting Stone Cobble Road on remote server must sync activePreset");
         assertEquals(4, synced.radiusOverride(),
                 "Adjusting Default Radius on remote server must sync radiusOverride = 4");
+
+        // Restore allowCustomPlayerPresets = true for remaining suite
+        server.runOnServer(mcServer -> {
+            PaveletConfig cfg = PaveletConfig.getInstance();
+            cfg.allowCustomPlayerPresets = true;
+            PaveletConfig.save();
+        });
+        server.runCommand("pavelet reload");
+        syncPackets(conn);
+        context.waitTicks(2);
     }
 
     private static void verifyConsoleReloadNonOpAndFallback(

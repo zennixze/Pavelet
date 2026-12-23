@@ -253,7 +253,7 @@ public final class PaveletContextualHud {
         boolean stencilLocked = isVisualBlueprint && PaveletServerState.isStencilLocked();
         ClientWaypointSession session = ClientWaypointSession.getInstance();
         boolean hasActiveWaypoints = session.size() >= 2;
-        PathPreset preset = PathPresetManager.getPreset(data.activePreset());
+        PathPreset preset = PathPresetManager.getClientPreset(data.activePreset());
         boolean holdingBlueprintMaterial = hasActiveWaypoints && isHoldingBlueprintMaterial(held, preset);
 
         if (!holdingTool && !stencilLocked && !holdingBlueprintMaterial) {

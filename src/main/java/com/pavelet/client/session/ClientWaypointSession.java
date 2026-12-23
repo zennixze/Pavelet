@@ -34,6 +34,7 @@ public class ClientWaypointSession {
     private int cachedRadius = -1;
     private PathPreset cachedPreset = null;
     private boolean cachedProtectCoreZone = true;
+    private boolean cachedAllowPaletteBlockMatch = true;
 
     private ClientWaypointSession() {
         // Singleton constructor
@@ -158,17 +159,20 @@ public class ClientWaypointSession {
             return Collections.emptyMap();
         }
         boolean protectCoreZone = PaveletServerState.getEffectiveConfig().protectCoreZone;
+        boolean allowPaletteBlockMatch = PaveletServerState.shouldAllowPaletteBlockMatch(preset);
         if (cachedPlannedStates != null
                 && radius == cachedRadius
                 && protectCoreZone == cachedProtectCoreZone
+                && allowPaletteBlockMatch == cachedAllowPaletteBlockMatch
                 && Objects.equals(preset, cachedPreset)) {
             return cachedPlannedStates;
         }
         cachedRadius = radius;
         cachedPreset = preset;
         cachedProtectCoreZone = protectCoreZone;
+        cachedAllowPaletteBlockMatch = allowPaletteBlockMatch;
         cachedPlannedStates = com.pavelet.core.generator.PathGenerator.computePlannedBlockStates(
-                level, waypoints, preset, radius, protectCoreZone);
+                level, waypoints, preset, radius, protectCoreZone, allowPaletteBlockMatch);
         return cachedPlannedStates;
     }
 
@@ -181,9 +185,20 @@ public class ClientWaypointSession {
             int radius,
             boolean protectCoreZone
     ) {
+        return getCachedPlannedStatesIfMatching(
+                preset, radius, protectCoreZone, PaveletServerState.shouldAllowPaletteBlockMatch(preset));
+    }
+
+    public synchronized Map<BlockPos, BlockState> getCachedPlannedStatesIfMatching(
+            PathPreset preset,
+            int radius,
+            boolean protectCoreZone,
+            boolean allowPaletteBlockMatch
+    ) {
         if (cachedPlannedStates != null
                 && radius == cachedRadius
                 && protectCoreZone == cachedProtectCoreZone
+                && allowPaletteBlockMatch == cachedAllowPaletteBlockMatch
                 && Objects.equals(preset, cachedPreset)) {
             return cachedPlannedStates;
         }

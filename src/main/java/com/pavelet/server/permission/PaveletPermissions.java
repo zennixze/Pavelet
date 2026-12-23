@@ -20,6 +20,7 @@ public final class PaveletPermissions {
 
     public static final String PAVELET_USE = "pavelet.use";
     public static final String PAVELET_WAYPOINT_USE = "pavelet.waypoint.use";
+    public static final String PAVELET_CUSTOM_PRESET = "pavelet.custom_preset";
     public static final String PAVELET_ADMIN = "pavelet.admin";
 
     private static final MethodHandle SOURCE_CHECK_HANDLE;

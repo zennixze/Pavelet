@@ -13,7 +13,7 @@ import java.util.Locale;
 
 /**
  * Initializes the paginated Gameplay & Server limits tab controls for {@link PaveletPresetScreen}.
- * Exposes all 10 server-governed rules (locked to synced server values on remote servers)
+ * Exposes all 12 server-governed rules (locked to synced server values on remote servers)
  * alongside editable player tool and default radius preferences.
  */
 public final class PaveletGameplayTabHelper {
@@ -230,7 +230,7 @@ public final class PaveletGameplayTabHelper {
         screen.addRenderableWidgetHelper(correctToolBtn);
 
         // Row 2: Survival Reach Distance (Left) & Survival Blocks Per Second (Right)
-        y += 26;
+        y += 24;
         double reachRatio = Math.clamp((screen.cfgSurvivalReachDistance - 2.0) / 4.0, 0.0, 1.0);
         var reachSlider = new AbstractSliderButton(col1X, y, colW, 20,
                 Component.translatable("pavelet.config.survivalReachDistance").append(String.format(Locale.ROOT, ": %.1f", screen.cfgSurvivalReachDistance)), reachRatio) {
@@ -267,7 +267,7 @@ public final class PaveletGameplayTabHelper {
         screen.addRenderableWidgetHelper(bpsSlider);
 
         // Row 3: Protect Core Zone (Left) & Survival Auto-Build (Right)
-        y += 26;
+        y += 24;
         Button protectCoreBtn = Button.builder(
                 Component.translatable("pavelet.config.protectCoreZone").append(": " + (screen.cfgProtectCoreZone ? "ON" : "OFF")), b -> {
             screen.cfgProtectCoreZone = !screen.cfgProtectCoreZone;
@@ -285,5 +285,16 @@ public final class PaveletGameplayTabHelper {
                 .bounds(col2X, y, colW, 20).build();
         survivalAutoBuildBtn.active = !remoteServer;
         screen.addRenderableWidgetHelper(survivalAutoBuildBtn);
+
+        // Row 4: Allow Custom Player Presets (Full width)
+        y += 24;
+        Button customPresetsBtn = Button.builder(
+                Component.translatable("pavelet.config.allowCustomPlayerPresets").append(": " + (screen.cfgAllowCustomPlayerPresets ? "ON" : "OFF")), b -> {
+            screen.cfgAllowCustomPlayerPresets = !screen.cfgAllowCustomPlayerPresets;
+            b.setMessage(Component.translatable("pavelet.config.allowCustomPlayerPresets").append(": " + (screen.cfgAllowCustomPlayerPresets ? "ON" : "OFF")));
+        }).tooltip(Tooltip.create(remoteServer ? REMOTE_RULE_LOCKED_TOOLTIP : Component.translatable("pavelet.config.allowCustomPlayerPresets.desc")))
+                .bounds(col1X, y, totalW, 20).build();
+        customPresetsBtn.active = !remoteServer;
+        screen.addRenderableWidgetHelper(customPresetsBtn);
     }
 }

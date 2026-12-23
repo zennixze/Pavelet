@@ -135,7 +135,7 @@ public final class BlueprintAutoPickHandler {
             return; // Protect combat, food, and consumable items from being hijacked
         }
 
-        PathPreset preset = PathPresetManager.getPreset(data.activePreset());
+        PathPreset preset = PathPresetManager.getClientPreset(data.activePreset());
         boolean holdingBoundTool = ClientInteractionHandler.isPaveletActive(held, data);
         boolean holdingBlueprintMaterial = isEligibleBlueprintMaterial(held, preset);
 

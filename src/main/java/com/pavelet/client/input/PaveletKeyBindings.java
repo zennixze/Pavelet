@@ -3,13 +3,13 @@ package com.pavelet.client.input;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pavelet.client.hud.PaveletHudOverlay;
 import com.pavelet.client.interaction.ClientInteractionHandler;
+import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.ClientWaypointSession;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.network.c2s.AdjustRadiusPayload;
-import com.pavelet.network.c2s.SelectPresetPayload;
 import com.pavelet.network.c2s.ToggleModePayload;
 import com.pavelet.network.c2s.WaypointActionPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -210,7 +210,8 @@ public final class PaveletKeyBindings {
     }
 
     private static void cyclePreset(Minecraft client, int direction) {
-        List<Identifier> presets = PathPresetManager.getAllPresetIds();
+        List<Identifier> presets = PathPresetManager.getAvailablePresetIds(
+                PaveletServerState.canUsePersonalPresets(client));
         if (presets.isEmpty() || client.player == null) {
             return;
         }
@@ -218,15 +219,10 @@ public final class PaveletKeyBindings {
         Identifier current = data.activePreset();
         Identifier next = ScrollInputHandler.getNextPreset(current, presets, direction);
 
-        ClientInteractionHandler.setPlayerData(client.player, data.withPreset(next));
-        com.pavelet.client.session.BlueprintProgressTracker.reset();
-        PathPreset preset = PathPresetManager.getPreset(next);
+        PathPreset preset = PathPresetManager.getClientPreset(next);
         String name = PaveletHudOverlay.resolvePresetDisplayName(preset, next);
         PaveletHudOverlay.showPresetSelected(client.player, next, name);
-
-        if (ClientPlayNetworking.canSend(SelectPresetPayload.TYPE)) {
-            ClientPlayNetworking.send(new SelectPresetPayload(next));
-        }
+        ClientPresetSyncHelper.selectAndSyncPreset(client, next);
     }
 
     private static void adjustRadius(Minecraft client, int direction) {

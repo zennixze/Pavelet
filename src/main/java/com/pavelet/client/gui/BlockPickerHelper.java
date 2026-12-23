@@ -1,5 +1,6 @@
 package com.pavelet.client.gui;
 
+import com.pavelet.data.preset.PresetValidator;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -8,13 +9,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Static helper utilities for block resolution, filtering, and pagination in {@link BlockPickerScreen}.
@@ -22,23 +21,6 @@ import java.util.Set;
 public final class BlockPickerHelper {
 
     private static final Map<Identifier, ItemStack> ITEM_STACK_CACHE = new HashMap<>();
-
-    private static final Set<String> EXCLUDED_BLOCK_PATHS = Set.of(
-            "air", "void_air", "cave_air",
-            "moving_piston", "piston_head",
-            "bubble_column", "end_gateway", "end_portal", "nether_portal",
-            "structure_void", "light",
-            "water", "lava", "fire", "soul_fire",
-            "bedrock", "barrier",
-            "command_block", "chain_command_block", "repeating_command_block",
-            "structure_block", "jigsaw",
-            "spawner", "trial_spawner", "vault",
-            "end_portal_frame", "reinforced_deepslate",
-            "dragon_egg", "budding_amethyst",
-            "frosted_ice", "powder_snow", "farmland",
-            "tnt", "respawn_anchor", "petrified_oak_slab",
-            "test_block", "test_instance_block"
-    );
 
     private BlockPickerHelper() {}
 
@@ -134,40 +116,10 @@ public final class BlockPickerHelper {
 
     /**
      * Returns true if the given block identifier is a safe, placeable palette block
-     * (excludes fluids, fire, operator/technical blocks, wall/potted variants, and non-item blocks except dirt_path).
+     * (delegated to shared {@link PresetValidator#isAllowedPaletteBlock(Identifier)}).
      */
     public static boolean isAllowedPaletteBlock(Identifier id) {
-        if (id == null) {
-            return false;
-        }
-        String path = id.getPath();
-        if (EXCLUDED_BLOCK_PATHS.contains(path)) return false;
-        if (path.endsWith("_wall_sign") || path.endsWith("_wall_hanging_sign")
-                || path.endsWith("_wall_fan") || path.endsWith("_wall_torch")
-                || path.endsWith("_wall_head") || path.endsWith("_wall_skull")
-                || path.endsWith("_wall_banner") || path.endsWith("_cake")) {
-            return false;
-        }
-        if (path.startsWith("potted_") || path.startsWith("attached_") || path.startsWith("infested_")) {
-            return false;
-        }
-        try {
-            if (!BuiltInRegistries.BLOCK.containsKey(id)) {
-                return false;
-            }
-            Block block = BuiltInRegistries.BLOCK.getValue(id);
-            if (block == Blocks.DIRT_PATH) {
-                return true;
-            }
-            var defaultState = block.defaultBlockState();
-            if (defaultState.isAir() || !defaultState.getFluidState().isEmpty()) {
-                return false;
-            }
-            Item item = block.asItem();
-            return item != null && item != Items.AIR;
-        } catch (Exception e) {
-            return false;
-        }
+        return PresetValidator.isAllowedPaletteBlock(id);
     }
 
     public static List<Identifier> getAllAvailableBlocks() {

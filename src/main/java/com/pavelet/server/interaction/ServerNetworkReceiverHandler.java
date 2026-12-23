@@ -3,9 +3,12 @@ package com.pavelet.server.interaction;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
+import com.pavelet.data.preset.PresetDiskIO;
+import com.pavelet.data.preset.PresetValidator;
 import com.pavelet.network.PaveletPayloads;
 import com.pavelet.network.c2s.WaypointActionPayload;
 import com.pavelet.server.permission.PaveletPermissions;
+import com.pavelet.server.session.ServerCustomPresetManager;
 import com.pavelet.server.session.ServerWaypointSession;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -63,7 +66,60 @@ public final class ServerNetworkReceiverHandler {
                     ServerInteractionHandler.syncPlayerData(player, data);
                     return;
                 }
+                ServerCustomPresetManager.clearPersonalPreset(player.getUUID());
                 ServerInteractionHandler.setPlayerData(player, data.withPreset(presetId));
+                ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
+                if (!session.isEmpty()) {
+                    ServerInteractionHandler.broadcastCoopWaypoints(player, session, false);
+                }
+            });
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(PaveletPayloads.SYNC_CUSTOM_PRESET_TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            PathPreset submitted = payload.preset();
+            context.server().execute(() -> {
+                PlayerPaveletData data = ServerInteractionHandler.getPlayerData(player);
+                if (!ServerInteractionHandler.canPlayerModifyWorld(player)
+                        || !PaveletPermissions.check(player, PaveletPermissions.PAVELET_USE, 0)) {
+                    ServerInteractionHandler.syncPlayerData(player, data);
+                    return;
+                }
+                if (!ServerCustomPresetManager.isPlayerAllowedCustomPresets(player)) {
+                    player.sendSystemMessage(Component.translatableWithFallback(
+                            "pavelet.hud.personal_preset_disabled",
+                            "§c[Pavelet] Custom personal presets are disabled on this server."), true);
+                    ServerInteractionHandler.syncServerConfig(player);
+                    reconcileRejectedCustomPreset(player, data, submitted != null ? submitted.id() : null);
+                    return;
+                }
+                if (submitted == null || submitted.id() == null
+                        || PathPresetManager.hasPreset(submitted.id())
+                        || PresetDiskIO.isBuiltinPresetId(submitted.id())) {
+                    String idStr = (submitted != null && submitted.id() != null) ? submitted.id().toString() : "null";
+                    Component msg = Component.literal("§c[Pavelet] Preset ID '" + idStr + "' is reserved by the server.");
+                    player.sendSystemMessage(msg, true);
+                    player.sendSystemMessage(msg, false);
+                    reconcileRejectedCustomPreset(player, data, submitted != null ? submitted.id() : null);
+                    return;
+                }
+                PresetValidator.ValidationResult validation = PresetValidator.validatePersonalPreset(submitted);
+                if (!validation.valid()) {
+                    Component msg = Component.literal("§c[Pavelet] Personal preset rejected: " + validation.errorMessage());
+                    player.sendSystemMessage(msg, true);
+                    player.sendSystemMessage(msg, false);
+                    if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
+                                net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
+                                net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+                    }
+                    reconcileRejectedCustomPreset(player, data, submitted.id());
+                    return;
+                }
+
+                PathPreset sanitized = validation.sanitizedPreset();
+                ServerCustomPresetManager.setPersonalPreset(player.getUUID(), sanitized);
+                ServerInteractionHandler.setPlayerData(player, data.withPreset(sanitized.id()));
                 ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
                 if (!session.isEmpty()) {
                     ServerInteractionHandler.broadcastCoopWaypoints(player, session, false);
@@ -135,7 +191,8 @@ public final class ServerNetworkReceiverHandler {
                     return;
                 }
                 PlayerPaveletData data = ServerInteractionHandler.getPlayerData(player);
-                PathPreset preset = PathPresetManager.getPreset(data.activePreset());
+                ServerCustomPresetManager.ResolvedPreset resolvedPreset =
+                        ServerCustomPresetManager.resolvePreset(player, data.activePreset());
 
                 switch (action) {
                     case ADD -> {
@@ -157,7 +214,25 @@ public final class ServerNetworkReceiverHandler {
                         }
                         ServerInteractionHandler.syncWaypoints(player, session);
                     }
-                    case CONFIRM -> ServerInteractionHandler.handlePathConfirm(player, session, preset, data.radiusOverride());
+                    case CONFIRM -> {
+                        if (resolvedPreset.missingOrDisallowed() || resolvedPreset.preset() == null) {
+                            ServerInteractionHandler.setPlayerData(player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
+                            Component err = Component.translatableWithFallback(
+                                    "pavelet.hud.personal_preset_unavailable",
+                                    "§c[Pavelet] Active personal preset is unavailable or disabled on this server. Reverted to default preset.");
+                            player.sendSystemMessage(err, true);
+                            player.sendSystemMessage(err, false);
+                            if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                                serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
+                                        net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
+                                        net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+                            }
+                            ServerInteractionHandler.syncWaypoints(player, session);
+                        } else {
+                            ServerInteractionHandler.handlePathConfirmWithResult(
+                                    player, session, resolvedPreset.preset(), data.radiusOverride(), !resolvedPreset.isPersonal());
+                        }
+                    }
                     case UNDO -> {
                         if (session.undoWaypoint().isPresent()
                                 && player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
@@ -186,5 +261,31 @@ public final class ServerNetworkReceiverHandler {
                 }
             });
         });
+    }
+
+    /**
+     * Reconciles player data after rejecting a personal preset submission.
+     * Clears any stale personal preset sharing the rejected active ID and reverts to
+     * {@link PlayerPaveletData#DEFAULT_PRESET} if the player's current active preset is not valid on the server.
+     */
+    private static void reconcileRejectedCustomPreset(
+            ServerPlayer player,
+            PlayerPaveletData data,
+            Identifier rejectedId
+    ) {
+        if (player == null || data == null) {
+            return;
+        }
+        Identifier activeId = data.activePreset();
+        if (rejectedId != null && rejectedId.equals(activeId)) {
+            ServerCustomPresetManager.clearPersonalPreset(player.getUUID());
+        }
+        boolean activeStillValid = PathPresetManager.hasPreset(activeId)
+                || ServerCustomPresetManager.hasMatchingPersonalPreset(player.getUUID(), activeId);
+        if (!activeStillValid) {
+            ServerInteractionHandler.setPlayerData(player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
+        } else {
+            ServerInteractionHandler.syncPlayerData(player, data);
+        }
     }
 }

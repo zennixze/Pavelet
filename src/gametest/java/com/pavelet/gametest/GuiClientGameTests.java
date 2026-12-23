@@ -133,12 +133,13 @@ public final class GuiClientGameTests {
         context.waitTick();
         setSliderFraction(context, "Jitter:", 0.35);
 
-        String tagBefore = context.computeOnClient(client ->
-                stripFormatting(findButton(client.gui.screen(), s -> s.startsWith("Tag:")).getMessage().getString()));
-        clickButtonContaining(context, "Tag:");
-        String tagAfter = context.computeOnClient(client ->
-                stripFormatting(findButton(client.gui.screen(), s -> s.startsWith("Tag:")).getMessage().getString()));
-        assertFalse(tagBefore.equals(tagAfter), "Clicking Tag button must cycle replaceable ground tag");
+        String groundBefore = context.computeOnClient(client ->
+                stripFormatting(findButton(client.gui.screen(), s -> s.startsWith("Ground:")).getMessage().getString()));
+        assertEquals("Ground: Natural", groundBefore, "New preset must default to Ground: Natural");
+        clickButtonContaining(context, "Ground:");
+        String groundAfter = context.computeOnClient(client ->
+                stripFormatting(findButton(client.gui.screen(), s -> s.startsWith("Ground:")).getMessage().getString()));
+        assertEquals("Ground: Soils", groundAfter, "Clicking Ground button must cycle to Ground: Soils");
 
         // 3. Open BlockPickerScreen via Pick button -> verify 9x4 grid (36 slots), search "granite", survival-safe filter
         clickButtonContaining(context, "Pick");
@@ -248,6 +249,7 @@ public final class GuiClientGameTests {
         assertTrue(screenContainsText(context, "2/2"), "Clicking ▶ must navigate to Gameplay page 2/2");
         assertTrue(screenContainsText(context, "Survival Proximity Mode"), "Gameplay page 2/2 must show Survival Proximity Mode");
         assertTrue(screenContainsText(context, "Survival Auto-Build: ON"), "Gameplay page 2/2 must show Survival Auto-Build: ON");
+        assertTrue(screenContainsText(context, "Custom Player Presets: ON"), "Gameplay page 2/2 must show Custom Player Presets: ON");
         captureScreenshot(context, "05_gui_gameplay_page2");
 
         // Save & verify independent persistence of showContextualHud vs showActionBarFeedback

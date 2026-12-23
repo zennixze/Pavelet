@@ -162,7 +162,7 @@ public final class BlueprintProgressTracker {
             return null;
         }
 
-        PathPreset preset = PathPresetManager.getPreset(data.activePreset());
+        PathPreset preset = PathPresetManager.getClientPreset(data.activePreset());
         if (preset == null) {
             reset();
             return null;
