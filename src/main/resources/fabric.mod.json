@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "pavelet",
+  "version": "${version}",
+  "name": "Pavelet",
+  "description": "Build natural, winding paths and roads with vanilla tools, smooth waypoint curves, and live 3D previews.",
+  "authors": [
+    "Zennixze"
+  ],
+  "contact": {
+    "homepage": "https://github.com/zennixze/Pavelet",
+    "sources": "https://github.com/zennixze/Pavelet",
+    "issues": "https://github.com/zennixze/Pavelet/issues"
+  },
+  "license": "LGPL-3.0-only",
+  "icon": "assets/pavelet/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.pavelet.PaveletMod"
+    ],
+    "client": [
+      "com.pavelet.client.PaveletClientMod"
+    ],
+    "modmenu": [
+      "com.pavelet.compat.modmenu.PaveletModMenuImpl"
+    ]
+  },
+  "mixins": [
+    "pavelet.client.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

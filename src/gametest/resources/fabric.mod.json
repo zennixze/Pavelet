@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "pavelet-gametest",
+  "version": "1.0.0",
+  "name": "Pavelet Client GameTests",
+  "description": "Automated end-to-end Fabric Client GameTest suite for Pavelet.",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "com.pavelet.gametest.PaveletClientGameTest"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*",
+    "pavelet": "*"
+  }
+}

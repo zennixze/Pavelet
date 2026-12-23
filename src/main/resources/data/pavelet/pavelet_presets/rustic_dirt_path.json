@@ -1,0 +1,45 @@
+{
+  "format_version": 1,
+  "name": "Rustic Dirt Path",
+  "translation_key": "preset.pavelet.rustic_dirt_path",
+  "seed": 42,
+  "default_radius": 3,
+  "noise_scale": 0.15,
+  "edge_jitter": 0.40,
+  "replaceable_tag": "#pavelet:natural_terrains",
+  "fill_block": "minecraft:dirt",
+  "terraform_steep_sections": true,
+  "clear_foliage": true,
+  "palette": [
+    {
+      "block": "minecraft:dirt_path",
+      "weight": 70.0,
+      "zone": "core"
+    },
+    {
+      "block": "minecraft:coarse_dirt",
+      "weight": 30.0,
+      "zone": "any"
+    },
+    {
+      "block": "minecraft:cobblestone",
+      "weight": 25.0,
+      "zone": "edge"
+    },
+    {
+      "block": "minecraft:stone",
+      "weight": 15.0,
+      "zone": "edge"
+    },
+    {
+      "block": "minecraft:gravel",
+      "weight": 20.0,
+      "zone": "edge"
+    },
+    {
+      "block": "minecraft:rooted_dirt",
+      "weight": 15.0,
+      "zone": "border"
+    }
+  ]
+}

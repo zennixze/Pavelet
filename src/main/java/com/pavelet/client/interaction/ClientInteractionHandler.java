@@ -1,0 +1,428 @@
+package com.pavelet.client.interaction;
+
+import com.pavelet.client.hud.PaveletHudOverlay;
+import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.config.PaveletConfig;
+import com.pavelet.data.attachment.PlayerPaveletData;
+import com.pavelet.network.c2s.WaypointActionPayload;
+import com.pavelet.server.session.ServerWaypointSession;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+
+import java.util.List;
+
+/**
+ * Handles client-side user interactions with path tools, managing the client waypoint session,
+ * Blueprint stencil lock/unlock, instant preview updates, and sending network payloads to the server.
+ */
+public final class ClientInteractionHandler {
+
+    public static final double MIN_WAYPOINT_DISTANCE_SQ = 1.5 * 1.5;
+
+    private static boolean registered = false;
+
+    private ClientInteractionHandler() {
+        // Utility class
+    }
+
+    /**
+     * Registers client-side block use, item use callbacks, and auto-pick tick handler.
+     */
+    public static synchronized void register() {
+        if (registered) {
+            return;
+        }
+        registered = true;
+
+        net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback.EVENT.register(ClientInteractionHandler::onClientPreAttack);
+        UseBlockCallback.EVENT.register(ClientInteractionHandler::onClientUseBlock);
+        UseItemCallback.EVENT.register(ClientInteractionHandler::onClientUseItem);
+        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register(ClientInteractionHandler::onClientAttackBlock);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(BlueprintAutoPickHandler::onClientTick);
+    }
+
+    private static long lastToggleTimestamp = 0L;
+    private static final long TOGGLE_COOLDOWN_MS = 300L;
+    private static long lastConfirmTimestamp = 0L;
+    private static final long CONFIRM_DEBOUNCE_MS = 400L;
+
+    /**
+     * Evaluates whether client-side Pavelet interactions are permitted for the given gamemode and server mode.
+     * Spectators are always blocked; Adventure (!mayBuild) is blocked on server-authoritative servers
+     * while remaining allowed in client-only Blueprint Mode for local visual guidance.
+     */
+    public static boolean canUseClientInteraction(boolean isSpectator, boolean mayBuild, boolean isServerAuthoritative) {
+        if (isSpectator) {
+            return false;
+        }
+        return mayBuild || !isServerAuthoritative;
+    }
+
+    /**
+     * Evaluates whether client-side Pavelet interactions are permitted for the given player.
+     */
+    public static boolean canUseClientInteraction(Player player) {
+        if (player == null) {
+            return false;
+        }
+        return canUseClientInteraction(
+                player.isSpectator(),
+                player.mayBuild(),
+                PaveletServerState.isServerAuthoritative()
+        );
+    }
+
+    /**
+     * Optimistically toggles Pavelet mode locally and shows HUD feedback if the player is eligible.
+     */
+    public static boolean toggleModeLocal(Player player) {
+        if (player != null && !canUseClientInteraction(player)) {
+            return false;
+        }
+        PlayerPaveletData data = getPlayerData(player);
+        boolean newEnabled = !data.enabled();
+        setPlayerData(player, data.withEnabled(newEnabled));
+        if (player != null) {
+            PaveletHudOverlay.showModeToggle(player, newEnabled);
+        }
+        return true;
+    }
+
+    /**
+     * Pure Blueprint lock/unlock toggle helper. Returns true if lock state changed.
+     */
+    public static boolean toggleBlueprintStencilLock(int waypointCount) {
+        if (PaveletServerState.isStencilLocked()) {
+            PaveletServerState.setStencilLocked(false);
+            return true;
+        }
+        if (waypointCount < 2) {
+            return false;
+        }
+        PaveletServerState.setStencilLocked(true);
+        return true;
+    }
+
+    /**
+     * Intercepts attack trigger (Left Click) before swinging or mining to perform Shift + Left Click mode toggle.
+     */
+    public static boolean onClientPreAttack(net.minecraft.client.Minecraft client, LocalPlayer player, int clickCount) {
+        if (player == null || !player.isShiftKeyDown() || !canUseClientInteraction(player)) {
+            return false;
+        }
+
+        ItemStack held = player.getMainHandItem();
+        PlayerPaveletData data = getPlayerData(player);
+
+        if (isBoundTool(held, data)) {
+            long now = System.currentTimeMillis();
+            if (now - lastToggleTimestamp < TOGGLE_COOLDOWN_MS) {
+                return true; // Suppress attack without double-toggling within cooldown window
+            }
+            lastToggleTimestamp = now;
+
+            if (toggleModeLocal(player) && ClientPlayNetworking.canSend(com.pavelet.network.c2s.ToggleModePayload.TYPE)) {
+                ClientPlayNetworking.send(new com.pavelet.network.c2s.ToggleModePayload());
+            }
+            return true; // Cancel vanilla attack action completely
+        }
+
+        return false;
+    }
+
+    /**
+     * Intercepts block attacks (Left Click) to protect blocks from cracking when crouching with a bound tool.
+     */
+    public static InteractionResult onClientAttackBlock(Player player, Level world, InteractionHand hand, BlockPos pos, net.minecraft.core.Direction direction) {
+        if (!world.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof LocalPlayer localPlayer)) {
+            return InteractionResult.PASS;
+        }
+
+        if (!localPlayer.isShiftKeyDown() || !canUseClientInteraction(localPlayer)) {
+            return InteractionResult.PASS;
+        }
+
+        ItemStack held = localPlayer.getItemInHand(hand);
+        PlayerPaveletData data = getPlayerData(localPlayer);
+
+        if (isBoundTool(held, data)) {
+            // Return FAIL (consumesAction=false) so Fabric cancels local mining without sending START_DESTROY_BLOCK
+            return InteractionResult.FAIL;
+        }
+
+        return InteractionResult.PASS;
+    }
+
+    /**
+     * Intercepts block clicks on the client when Pavelet is active.
+     */
+    public static InteractionResult onClientUseBlock(Player player, Level world, InteractionHand hand, BlockHitResult hitResult) {
+        if (!world.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof LocalPlayer localPlayer)) {
+            return InteractionResult.PASS;
+        }
+
+        if (!canUseClientInteraction(localPlayer)) {
+            return InteractionResult.PASS;
+        }
+
+        ItemStack heldItem = localPlayer.getItemInHand(hand);
+        PlayerPaveletData data = getPlayerData(localPlayer);
+
+        if (!isPaveletActive(heldItem, data)) {
+            return InteractionResult.PASS;
+        }
+
+        BlockPos targetPos = hitResult.getBlockPos();
+        ClientWaypointSession session = ClientWaypointSession.getInstance();
+        boolean isServerSupported = ClientPlayNetworking.canSend(WaypointActionPayload.TYPE);
+        boolean visualOnlyMode = PaveletServerState.isVisualBlueprintOnly(localPlayer);
+
+        if (localPlayer.isShiftKeyDown()) {
+            long now = System.currentTimeMillis();
+            if (now - lastConfirmTimestamp < CONFIRM_DEBOUNCE_MS) {
+                return InteractionResult.FAIL;
+            }
+            lastConfirmTimestamp = now;
+
+            if (isServerSupported && !visualOnlyMode) {
+                if (session.size() < 2) {
+                    PaveletHudOverlay.showErrorMessage(localPlayer, Component.literal("§c[Pavelet] Need at least 2 waypoints to confirm path!"));
+                } else {
+                    // Let server validate materials/durability/override before playing confirmation chime & message
+                    ClientPlayNetworking.send(WaypointActionPayload.confirm());
+                }
+            } else {
+                // Visual Blueprint Mode (non-Pavelet server or server with allowSurvivalAutoBuild=false):
+                // Shift + RMB toggles Lock <-> Unlock locally without sending auto-place packets
+                if (PaveletServerState.isStencilLocked()) {
+                    PaveletServerState.setStencilLocked(false);
+                    com.pavelet.client.session.BlueprintProgressTracker.reset();
+                    localPlayer.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.0f);
+                    PaveletHudOverlay.showActionBar(localPlayer, Component.translatableWithFallback(
+                            "pavelet.hud.blueprint_unlocked",
+                            "§7[§6Pavelet Blueprint§7] §aStencil unlocked! You can edit waypoints again."));
+                } else if (session.size() < 2) {
+                    PaveletHudOverlay.showErrorMessage(localPlayer, Component.literal("§c[Pavelet] Need at least 2 waypoints to lock blueprint stencil!"));
+                } else {
+                    PaveletConfig effectiveConfig = PaveletServerState.getEffectiveConfig();
+                    int effectiveRadius = data.radiusOverride() > 0 ? data.radiusOverride() : effectiveConfig.defaultRadius;
+                    var activePreset = com.pavelet.data.preset.PathPresetManager.getPreset(data.activePreset());
+                    var planned = session.getOrComputePlannedStates(world, activePreset, effectiveRadius);
+                    var snapshot = com.pavelet.client.session.BlueprintProgressTracker.evaluateProgress(
+                            planned, world::hasChunkAt, world::getBlockState);
+                    if (planned.isEmpty() || snapshot.isFullyBuilt()) {
+                        PaveletHudOverlay.showActionBar(localPlayer,
+                                Component.literal("§7[§6Pavelet Blueprint§7] §aRoute already matches ground — nothing left to build!"));
+                    } else {
+                        PaveletServerState.setStencilLocked(true);
+                        com.pavelet.client.session.BlueprintProgressTracker.reset();
+                        localPlayer.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
+                        boolean autoPick = PaveletConfig.getInstance().enableBlueprintAutoPick;
+                        Component lockMsg = autoPick
+                                ? Component.translatableWithFallback(
+                                        "pavelet.hud.blueprint_locked_autopick",
+                                        "§7[§6Pavelet Blueprint§7] §eStencil LOCKED (Auto-Pick ON)! Build freely or Shift+RMB to unlock.")
+                                : Component.translatableWithFallback(
+                                        "pavelet.hud.blueprint_locked",
+                                        "§7[§6Pavelet Blueprint§7] §aStencil LOCKED (Visual Only)! Build freely or Shift+RMB to unlock.");
+                        PaveletHudOverlay.showActionBar(localPlayer, lockMsg);
+                    }
+                }
+            }
+            localPlayer.swing(hand);
+            // Return FAIL (consumesAction=false) so Fabric cancels vanilla shovel flattening WITHOUT sending
+            // a duplicate ServerboundUseItemOnPacket (prevents duplicate ADD -> TOO_CLOSE and vanilla grass flattening)
+            return InteractionResult.FAIL;
+        } else {
+            // In visual-only Blueprint Mode while stencil is locked, let normal RMB pass through to vanilla
+            if (visualOnlyMode && PaveletServerState.isStencilLocked()) {
+                return InteractionResult.PASS;
+            }
+
+            // Normal Right-Click: Add waypoint node
+            if (!isWithinReach(localPlayer, targetPos)) {
+                PaveletHudOverlay.showErrorMessage(localPlayer, Component.literal("§c[Pavelet] Waypoint out of reach!"));
+                return InteractionResult.FAIL;
+            }
+
+            ServerWaypointSession.AddWaypointStatus status = validateNextWaypointEffective(session.getWaypoints(), targetPos);
+            if (status != ServerWaypointSession.AddWaypointStatus.ADDED) {
+                PaveletConfig effectiveConfig = PaveletServerState.getEffectiveConfig();
+                Component errorMsg = switch (status) {
+                    case TOO_CLOSE -> Component.literal("§c[Pavelet] Waypoint too close to previous point (< 1.5 blocks)!");
+                    case SEGMENT_TOO_LONG -> Component.literal("§c[Pavelet] Segment exceeds max segment length (" + effectiveConfig.maxSegmentLength + " blocks)!");
+                    case TOTAL_LENGTH_EXCEEDED -> Component.literal("§c[Pavelet] Path exceeds max total length (" + effectiveConfig.maxTotalPathLength + " blocks)!");
+                    case MAX_WAYPOINTS_REACHED -> Component.literal("§c[Pavelet] Maximum waypoint limit reached (" + ServerWaypointSession.MAX_WAYPOINTS + ")!");
+                    default -> Component.literal("§c[Pavelet] Invalid waypoint position!");
+                };
+                PaveletHudOverlay.showErrorMessage(localPlayer, errorMsg);
+                return InteractionResult.FAIL;
+            }
+
+            session.addWaypoint(targetPos);
+            if (isServerSupported) {
+                ClientPlayNetworking.send(WaypointActionPayload.add(targetPos));
+            }
+            PaveletHudOverlay.showWaypointAdded(localPlayer, targetPos, session.size());
+            localPlayer.swing(hand);
+        }
+
+        // Return FAIL (consumesAction=false) so Minecraft stops startUseItem() without sending ServerboundUseItemOnPacket
+        return InteractionResult.FAIL;
+    }
+
+    /**
+     * Intercepts item use in air (for Shift + RMB Undo).
+     */
+    public static InteractionResult onClientUseItem(Player player, Level world, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!world.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof LocalPlayer localPlayer)) {
+            return InteractionResult.PASS;
+        }
+
+        if (!canUseClientInteraction(localPlayer)) {
+            return InteractionResult.PASS;
+        }
+
+        PlayerPaveletData data = getPlayerData(localPlayer);
+        if (!isPaveletActive(stack, data)) {
+            return InteractionResult.PASS;
+        }
+
+        if (localPlayer.isShiftKeyDown()) {
+            // While Blueprint stencil is locked, freeze waypoint edits until unlocked
+            if (PaveletServerState.isVisualBlueprintOnly(localPlayer) && PaveletServerState.isStencilLocked()) {
+                return InteractionResult.PASS;
+            }
+            ClientWaypointSession session = ClientWaypointSession.getInstance();
+            var undone = session.undoWaypoint();
+            if (undone.isPresent()) {
+                if (ClientPlayNetworking.canSend(WaypointActionPayload.TYPE)) {
+                    ClientPlayNetworking.send(WaypointActionPayload.undo());
+                }
+                PaveletHudOverlay.showWaypointUndo(localPlayer, undone.get(), session.size());
+                return InteractionResult.CONSUME;
+            }
+        }
+
+        return InteractionResult.PASS;
+    }
+
+    /**
+     * Validates the next candidate waypoint against effective server/local length limits.
+     */
+    public static ServerWaypointSession.AddWaypointStatus validateNextWaypointEffective(List<BlockPos> currentWaypoints, BlockPos candidatePos) {
+        if (candidatePos == null) {
+            return ServerWaypointSession.AddWaypointStatus.INVALID_POSITION;
+        }
+        int currentSize = currentWaypoints != null ? currentWaypoints.size() : 0;
+        if (currentSize >= ServerWaypointSession.MAX_WAYPOINTS) {
+            return ServerWaypointSession.AddWaypointStatus.MAX_WAYPOINTS_REACHED;
+        }
+        if (currentSize > 0) {
+            BlockPos last = currentWaypoints.get(currentSize - 1);
+            double distSq = candidatePos.distSqr(last);
+            if (distSq < ServerWaypointSession.MIN_DISTANCE_SQUARED) {
+                return ServerWaypointSession.AddWaypointStatus.TOO_CLOSE;
+            }
+            PaveletConfig config = PaveletServerState.getEffectiveConfig();
+            double segDist = Math.sqrt(distSq);
+            if (segDist > config.maxSegmentLength) {
+                return ServerWaypointSession.AddWaypointStatus.SEGMENT_TOO_LONG;
+            }
+            double totalAfter = ServerWaypointSession.computeTotalPathLength(currentWaypoints) + segDist;
+            if (totalAfter > config.maxTotalPathLength) {
+                return ServerWaypointSession.AddWaypointStatus.TOTAL_LENGTH_EXCEEDED;
+            }
+        }
+        return ServerWaypointSession.AddWaypointStatus.ADDED;
+    }
+
+    public static boolean isValidNextWaypoint(ClientWaypointSession session, BlockPos newPos) {
+        if (session == null || newPos == null) {
+            return false;
+        }
+        return validateNextWaypointEffective(session.getWaypoints(), newPos)
+                == ServerWaypointSession.AddWaypointStatus.ADDED;
+    }
+
+    /**
+     * Matches server reach tolerance (+0.75 blocks) to account for block-face raycast vs block-center distance.
+     */
+    public static double getClientReachDistance(Player player) {
+        return player == null ? 5.5 : player.blockInteractionRange() + 0.75;
+    }
+
+    public static boolean isWithinReach(Player player, BlockPos targetPos) {
+        if (player == null || targetPos == null) {
+            return false;
+        }
+        double reach = getClientReachDistance(player);
+        net.minecraft.world.phys.Vec3 eyePos = player.getEyePosition();
+        net.minecraft.world.phys.Vec3 targetCenter = net.minecraft.world.phys.Vec3.atCenterOf(targetPos);
+        return eyePos.distanceToSqr(targetCenter) <= (reach * reach);
+    }
+
+    public static boolean isPaveletActive(ItemStack heldItem, PlayerPaveletData data) {
+        if (data == null || !data.enabled() || heldItem == null || heldItem.isEmpty()) {
+            return false;
+        }
+        return isBoundTool(heldItem, data);
+    }
+
+    private static PlayerPaveletData clientPlayerData = PlayerPaveletData.createDefault();
+
+    public static void resetClientData() {
+        clientPlayerData = PlayerPaveletData.createDefault();
+    }
+
+    public static void refreshFromConfig() {
+        PlayerPaveletData current = clientPlayerData;
+        Identifier configuredTool = PlayerPaveletData.getDefaultBoundTool();
+        int configuredRadius = PaveletConfig.getInstance().defaultRadius;
+        clientPlayerData = current.withBoundTool(configuredTool).withRadius(configuredRadius);
+    }
+
+    public static boolean isBoundTool(ItemStack heldItem, PlayerPaveletData data) {
+        if (heldItem == null || heldItem.isEmpty()) {
+            return false;
+        }
+        Identifier bound = (data != null && data.boundTool() != null)
+                ? data.boundTool()
+                : PlayerPaveletData.getDefaultBoundTool();
+        Identifier heldId = BuiltInRegistries.ITEM.getKey(heldItem.getItem());
+        return heldId.equals(bound);
+    }
+
+    public static PlayerPaveletData getPlayerData(Player player) {
+        if (player instanceof LocalPlayer || player == null) {
+            return clientPlayerData;
+        }
+        if (PlayerPaveletData.ATTACHMENT == null) {
+            return clientPlayerData;
+        }
+        return player.getAttachedOrElse(PlayerPaveletData.ATTACHMENT, clientPlayerData);
+    }
+
+    public static void setPlayerData(Player player, PlayerPaveletData data) {
+        if (data != null) {
+            clientPlayerData = data;
+            if (player != null && PlayerPaveletData.ATTACHMENT != null) {
+                player.setAttached(PlayerPaveletData.ATTACHMENT, data);
+            }
+        }
+    }
+}

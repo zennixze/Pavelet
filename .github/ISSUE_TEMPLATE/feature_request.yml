@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest a new feature, preset improvement, or mod compatibility integration
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What are you trying to build or accomplish that Pavelet currently doesn't support well?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working in-game or in configuration.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context (Optional)
+      description: Add screenshots, preset examples, or links to related mods/APIs if relevant.
+    validations:
+      required: false

@@ -1,0 +1,386 @@
+package com.pavelet.client.gui;
+
+import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.config.PaveletConfig;
+import com.pavelet.data.preset.PaletteEntry;
+import com.pavelet.data.preset.PathPreset;
+import com.pavelet.data.preset.PathPresetManager;
+import com.pavelet.data.preset.PlacementZone;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 100% Native Minecraft Screen for Pavelet configuration & presets management.
+ * Uses an in-memory draft model so Cancel reliably discards all edits until Save & Apply.
+ */
+public class PaveletPresetScreen extends Screen {
+
+    private final Screen parent;
+    private int activeTab = 0; // 0: Presets, 1: Visuals, 2: Gameplay, 3: Materials
+
+    // --- Tab 0: Presets Draft State (in-memory until Save & Apply) ---
+    List<PathPreset> presets = new ArrayList<>();
+    final Set<Identifier> dirtyPresetIds = new LinkedHashSet<>();
+    final Set<Identifier> deletedPresetIds = new LinkedHashSet<>();
+    final Set<Identifier> resetPresetIds = new LinkedHashSet<>();
+    int selectedIndex = 0;
+    EditBox nameInput;
+    EditBox newBlockInput;
+    String activeName = "";
+    int activeRadius = 3;
+    double activeNoise = 0.15;
+    double activeJitter = 0.40;
+    boolean activeClearFoliage = true;
+    boolean activeTerraform = true;
+    String activeReplaceableTag = "#pavelet:natural_terrains";
+    List<PaletteEntry> activePalette = new ArrayList<>();
+    boolean activePresetEdited = false;
+    boolean activePresetSelectionChanged = false;
+    boolean activeRadiusEdited = false;
+    public int presetPageOffset = 0;
+    public int palettePageOffset = 0;
+    final List<PaletteRowRenderer.PaletteIconSlot> paletteIconSlots = new ArrayList<>();
+
+    // --- Tab 1: Visuals State ---
+    boolean cfgShowWaypointPreview;
+    boolean cfgShowWaypointWidthPreview;
+    boolean cfgShowGhostLine;
+    String cfgGhostBlockStyle;
+    float cfgGhostBlockOpacity;
+    boolean cfgShowCoopPreviews;
+    boolean cfgShowContextualHud;
+    boolean cfgShowActionBar;
+    boolean cfgInterceptScroll;
+    boolean cfgInvertScroll;
+    boolean cfgEnableAutoPick;
+
+    // --- Tab 2: Gameplay State ---
+    int gameplayPage = 0;
+    EditBox cfgDefaultToolInput;
+    String cfgDefaultTool;
+    boolean cfgToolEdited = false;
+    int cfgDefaultRadius;
+    boolean cfgDefaultRadiusEdited = false;
+    int cfgTicksPerBatch;
+    int cfgMaxSegmentLength;
+    int cfgMaxTotalLength;
+    boolean cfgRequireMaterials;
+    boolean cfgConsumeDurability;
+    boolean cfgSurvivalProximityMode;
+    double cfgSurvivalReachDistance;
+    int cfgSurvivalBlocksPerSecond;
+    boolean cfgRequireCorrectToolType;
+    boolean cfgProtectCoreZone;
+    boolean cfgAllowSurvivalAutoBuild;
+
+    public PaveletPresetScreen(Screen parent) {
+        super(Component.literal("Pavelet Configuration"));
+        this.parent = parent;
+        loadConfigState();
+        refreshPresetList();
+    }
+
+    public Font getFont() {
+        return this.font;
+    }
+
+    public Minecraft getMinecraftInstance() {
+        return this.minecraft;
+    }
+
+    boolean isRemoteServerPresetsLocked() {
+        Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
+        return PaveletGameplayTabHelper.isRemoteServerConnection(mc) && PaveletServerState.isServerAuthoritative();
+    }
+
+    <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidgetHelper(T widget) {
+        return this.addRenderableWidget(widget);
+    }
+
+    <T extends net.minecraft.client.gui.components.Renderable> T addRenderable(T renderable) {
+        return this.addRenderableOnly(renderable);
+    }
+
+    void refreshScreen() {
+        this.rebuildWidgets();
+    }
+
+    private void loadConfigState() {
+        PaveletConfig.load();
+        PaveletConfig localConfig = PaveletConfig.getInstance();
+        Minecraft mc = Minecraft.getInstance();
+        boolean remoteServer = PaveletGameplayTabHelper.isRemoteServerConnection(mc);
+        PaveletConfig ruleSource = (remoteServer && PaveletServerState.isServerAuthoritative())
+                ? PaveletServerState.getEffectiveConfig()
+                : localConfig;
+
+        this.cfgShowWaypointPreview = localConfig.showWaypointPreview;
+        this.cfgShowWaypointWidthPreview = localConfig.showWaypointWidthPreview;
+        this.cfgShowGhostLine = localConfig.showDynamicGhostLine;
+        this.cfgGhostBlockStyle = PaveletConfig.normalizeGhostStyle(localConfig.ghostBlockStyle);
+        this.cfgGhostBlockOpacity = localConfig.ghostBlockOpacity;
+        this.cfgShowCoopPreviews = localConfig.showCoopPreviews;
+        this.cfgShowContextualHud = localConfig.showContextualHud;
+        this.cfgShowActionBar = localConfig.showActionBarFeedback;
+        this.cfgInterceptScroll = localConfig.interceptMouseScroll;
+        this.cfgInvertScroll = localConfig.invertScrollDirection;
+        this.cfgEnableAutoPick = localConfig.enableBlueprintAutoPick;
+
+        this.cfgDefaultTool = localConfig.defaultTool;
+        this.cfgDefaultRadius = localConfig.defaultRadius;
+        this.cfgTicksPerBatch = ruleSource.ticksPerBatch;
+        this.cfgMaxSegmentLength = ruleSource.maxSegmentLength;
+        this.cfgMaxTotalLength = ruleSource.maxTotalPathLength;
+        this.cfgRequireMaterials = ruleSource.requireMaterialsInSurvival;
+        this.cfgConsumeDurability = ruleSource.consumeToolDurability;
+        this.cfgSurvivalProximityMode = ruleSource.survivalProximityMode;
+        this.cfgSurvivalReachDistance = ruleSource.survivalReachDistance;
+        this.cfgSurvivalBlocksPerSecond = ruleSource.survivalBlocksPerSecond;
+        this.cfgRequireCorrectToolType = ruleSource.requireCorrectToolType;
+        this.cfgProtectCoreZone = ruleSource.protectCoreZone;
+        this.cfgAllowSurvivalAutoBuild = ruleSource.allowSurvivalAutoBuild;
+    }
+
+    void refreshPresetList() {
+        this.presets = new ArrayList<>(PathPresetManager.getAllPresets());
+        this.presets.sort(Comparator.comparing(p -> p.id().toString()));
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.player != null) {
+            var data = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(mc.player);
+            Identifier activeId = data.activePreset();
+            if (activeId != null) {
+                int idx = findPresetIndex(activeId);
+                if (idx >= 0) {
+                    this.selectedIndex = idx;
+                }
+            }
+        }
+        if (this.selectedIndex >= this.presets.size()) {
+            this.selectedIndex = Math.max(0, this.presets.size() - 1);
+        }
+        loadSelectedPresetState();
+    }
+
+    int findPresetIndex(Identifier presetId) {
+        if (presetId == null) {
+            return -1;
+        }
+        for (int i = 0; i < this.presets.size(); i++) {
+            if (presetId.equals(this.presets.get(i).id())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    void sortDraftPresetsPreservingSelection(Identifier targetId) {
+        this.presets.sort(Comparator.comparing(p -> p.id().toString()));
+        int idx = findPresetIndex(targetId);
+        this.selectedIndex = idx >= 0 ? idx : Math.max(0, Math.min(this.selectedIndex, this.presets.size() - 1));
+    }
+
+    void loadSelectedPresetState() {
+        if (presets.isEmpty() || selectedIndex < 0 || selectedIndex >= presets.size()) {
+            return;
+        }
+        PathPreset current = presets.get(selectedIndex);
+        this.activeName = current.name() != null ? current.name() : "";
+        this.activeRadius = current.defaultRadius();
+        this.activeNoise = current.noiseScale();
+        this.activeJitter = current.edgeJitter();
+        this.activeClearFoliage = current.clearFoliage();
+        this.activeTerraform = current.terraformSteepSections();
+        this.activeReplaceableTag = (current.replaceableTag() != null && !current.replaceableTag().isBlank())
+                ? current.replaceableTag()
+                : "#pavelet:natural_terrains";
+        this.activePalette = new ArrayList<>(current.palette());
+        this.activePresetEdited = false;
+        this.activeRadiusEdited = false;
+        this.palettePageOffset = 0;
+    }
+
+    /**
+     * Commits current Tab 0 editor widgets into the in-memory draft list without touching disk.
+     */
+    void commitCurrentDraftToMemory() {
+        if (isRemoteServerPresetsLocked() || presets.isEmpty() || selectedIndex < 0 || selectedIndex >= presets.size()) {
+            return;
+        }
+        if (!activePresetEdited) {
+            return;
+        }
+        if (activePalette.isEmpty()) {
+            activePalette.add(new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "dirt_path"), 100.0, PlacementZone.ANY));
+        }
+
+        PathPreset cur = presets.get(selectedIndex);
+        String name = (activeName != null && !activeName.isBlank()) ? activeName.trim() : cur.name();
+
+        PathPreset updated = new PathPreset(
+                cur.id(),
+                cur.formatVersion(),
+                name,
+                cur.translationKey(),
+                cur.seed(),
+                activeRadius,
+                activeNoise,
+                activeJitter,
+                activeReplaceableTag,
+                cur.fillBlock(),
+                activeTerraform,
+                activeClearFoliage,
+                new ArrayList<>(activePalette)
+        );
+
+        presets.set(selectedIndex, updated);
+        dirtyPresetIds.add(updated.id());
+        resetPresetIds.remove(updated.id());
+        deletedPresetIds.remove(updated.id());
+        activePresetEdited = false;
+    }
+
+    private Component formatTabLabel(int tabIndex, Component baseLabel) {
+        if (activeTab == tabIndex) {
+            return Component.literal("§e[ ").append(baseLabel).append(" ]");
+        }
+        return baseLabel;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        this.clearWidgets();
+        this.paletteIconSlots.clear();
+
+        String statusBadge;
+        if (this.minecraft == null || this.minecraft.level == null) {
+            statusBadge = " §7[§bLocal Config§7]";
+        } else if (PaveletServerState.isBlueprintMode()) {
+            statusBadge = PaveletConfig.getInstance().enableBlueprintAutoPick
+                    ? " §7[§eBlueprint • Auto-Pick§7]"
+                    : " §7[§aBlueprint • Visual Only§7]";
+        } else if (this.minecraft.player != null && PaveletServerState.isVisualBlueprintOnly(this.minecraft.player)) {
+            statusBadge = " §7[§eServer • Visual Blueprint§7]";
+        } else {
+            statusBadge = " §7[§aServer Active§7]";
+        }
+        Component titleComp = Component.translatable("pavelet.config.title").append(statusBadge);
+        int titleW = this.font.width(titleComp);
+        int titleX = this.width / 2 - titleW / 2;
+        this.addRenderableOnly(new StringWidget(titleX, 6, titleW, 12, titleComp, this.font));
+
+        int tabY = 22;
+        int tabW = Math.max(68, Math.min(105, (this.width - 32) / 4));
+        int startTabX = this.width / 2 - (tabW * 4 + 12) / 2;
+
+        this.addRenderableWidget(Button.builder(
+                formatTabLabel(0, Component.translatable("pavelet.config.category.presets")), b -> {
+            if (activeTab == 0) commitCurrentDraftToMemory();
+            activeTab = 0;
+            this.rebuildWidgets();
+        }).tooltip(Tooltip.create(Component.translatable("pavelet.config.category.presets.tooltip")))
+                .bounds(startTabX, tabY, tabW, 18).build());
+
+        this.addRenderableWidget(Button.builder(
+                formatTabLabel(1, Component.translatable("pavelet.config.category.visual_controls")), b -> {
+            if (activeTab == 0) commitCurrentDraftToMemory();
+            activeTab = 1;
+            this.rebuildWidgets();
+        }).tooltip(Tooltip.create(Component.translatable("pavelet.config.category.visual_controls.tooltip")))
+                .bounds(startTabX + tabW + 4, tabY, tabW, 18).build());
+
+        this.addRenderableWidget(Button.builder(
+                formatTabLabel(2, Component.translatable("pavelet.config.category.gameplay_server")), b -> {
+            if (activeTab == 0) commitCurrentDraftToMemory();
+            activeTab = 2;
+            this.rebuildWidgets();
+        }).tooltip(Tooltip.create(Component.literal("Configure survival material costs, tool durability, generation speed, and path limits.")))
+                .bounds(startTabX + (tabW + 4) * 2, tabY, tabW, 18).build());
+
+        this.addRenderableWidget(Button.builder(
+                formatTabLabel(3, Component.translatable("pavelet.config.category.materials")), b -> {
+            if (activeTab == 0) commitCurrentDraftToMemory();
+            activeTab = 3;
+            this.rebuildWidgets();
+        }).tooltip(Tooltip.create(Component.literal("View live survival material checklist, stack counts, and deficit status.")))
+                .bounds(startTabX + (tabW + 4) * 3, tabY, tabW, 18).build());
+
+        switch (activeTab) {
+            case 0 -> PaveletPresetEditorTabHelper.initPresetsTab(this);
+            case 1 -> PaveletVisualsTabHelper.initVisualsTab(this);
+            case 2 -> PaveletGameplayTabHelper.initGameplayTab(this);
+            case 3 -> PaveletMaterialTabHelper.initMaterialsTab(this.minecraft,
+                    (selectedIndex >= 0 && selectedIndex < presets.size()) ? presets.get(selectedIndex) : null,
+                    this.font, this.width, this.height, this::addRenderableOnly);
+        }
+
+        int bottomY = this.height - 24;
+        int bottomBtnW = Math.max(85, Math.min(120, this.width / 4));
+
+        this.addRenderableWidget(Button.builder(Component.literal("Save & Apply"), b -> {
+            PaveletScreenSaveHelper.saveAllSettings(this);
+            if (this.minecraft != null && this.minecraft.gui != null) {
+                this.minecraft.gui.setScreen(this.parent);
+            }
+        }).tooltip(Tooltip.create(Component.literal("Save all configuration and preset changes to disk and apply immediately.")))
+                .bounds(this.width / 2 - bottomBtnW - 6, bottomY, bottomBtnW, 18).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> {
+            if (this.minecraft != null && this.minecraft.gui != null) {
+                this.minecraft.gui.setScreen(this.parent);
+            }
+        }).tooltip(Tooltip.create(Component.literal("Discard all unsaved changes and return to previous screen.")))
+                .bounds(this.width / 2 + 6, bottomY, bottomBtnW, 18).build());
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+        if (activeTab == 0) {
+            int leftWidth = Math.max(105, Math.min(145, this.width * 3 / 10));
+            extractor.fill(leftWidth, 44, leftWidth + 1, this.height - 28, 0x55AAAAAA);
+        } else if (activeTab == 3 && this.minecraft != null && this.minecraft.player != null && this.minecraft.level != null) {
+            int tableW = Math.min(410, this.width - 20);
+            int tableLeft = (this.width - tableW) / 2;
+            int tableTop = 74;
+            int tableBottom = this.height - 30;
+            if (tableBottom > tableTop + 20) {
+                extractor.fill(tableLeft, tableTop, tableLeft + tableW, tableBottom, 0x88000000);
+                extractor.fill(tableLeft, tableTop, tableLeft + tableW, tableTop + 16, 0xAA222A35);
+                extractor.fill(tableLeft, tableTop, tableLeft + tableW, tableTop + 1, 0xFF445566);
+                extractor.fill(tableLeft, tableBottom - 1, tableLeft + tableW, tableBottom, 0xFF445566);
+                extractor.fill(tableLeft, tableTop, tableLeft + 1, tableBottom, 0xFF445566);
+                extractor.fill(tableLeft + tableW - 1, tableTop, tableLeft + tableW, tableBottom, 0xFF445566);
+            }
+        }
+
+        // Advance stratum so all native widgets render strictly above screen background fills
+        extractor.nextStratum();
+        super.extractRenderState(extractor, mouseX, mouseY, delta);
+
+        // Render palette 3D block icons in a dedicated post-widget stratum so 9-slice button sprites
+        // and GUI batching mods (e.g. ImmediatelyFast / Iris) can never occlude the item icons
+        if (activeTab == 0 && !paletteIconSlots.isEmpty()) {
+            extractor.nextStratum();
+            PaletteRowRenderer.renderPaletteIcons(this, extractor);
+        }
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return true;
+    }
+}
