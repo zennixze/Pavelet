@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="src/main/resources/assets/pavelet/icon.png" alt="Pavelet" width="128" />
+
 # Pavelet
 
 [![Build](https://github.com/zennixze/Pavelet/actions/workflows/build.yml/badge.svg)](https://github.com/zennixze/Pavelet/actions/workflows/build.yml)
@@ -5,7 +9,9 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62B47A.svg)](https://www.minecraft.net/)
 [![Mod Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4.svg)](https://fabricmc.net/)
 
-> **Build natural, winding paths and roads with vanilla tools, smooth waypoint curves, and live 3D previews.**
+**Build natural, winding paths and roads with vanilla tools, smooth waypoint curves, and live 3D previews.**
+
+</div>
 
 Pavelet makes building roads and trails effortless. Hold a wooden shovel to plot smooth, curved pathways with live 3D block previews. It naturally blends dirt, gravel, cobblestone, and surrounding terrain—giving your worlds organic, hand-crafted paths without placing every block by hand.
 
