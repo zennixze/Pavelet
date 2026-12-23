@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -28,6 +29,8 @@ import java.util.Set;
  * Uses an in-memory draft model so Cancel reliably discards all edits until Save & Apply.
  */
 public class PaveletPresetScreen extends Screen {
+
+    public static final String KOFI_URL = "https://ko-fi.com/zennixze";
 
     private final Screen parent;
     private int activeTab = 0; // 0: Presets, 1: Visuals, 2: Gameplay, 3: Materials
@@ -375,6 +378,25 @@ public class PaveletPresetScreen extends Screen {
             }
         }).tooltip(Tooltip.create(Component.literal("Discard all unsaved changes and return to previous screen.")))
                 .bounds(this.width / 2 + 6, bottomY, bottomBtnW, 18).build());
+
+        // Subtle optional Ko-fi support link in the bottom-right corner (auto-compacts or hides on narrow widths)
+        int cancelRight = this.width / 2 + 6 + bottomBtnW;
+        int rightSpace = this.width - cancelRight - 14;
+        if (rightSpace >= 50) {
+            int kofiW = Math.min(54, rightSpace);
+            this.addRenderableWidget(Button.builder(
+                    Component.literal("§d♥ §fKo-fi"),
+                    ConfirmLinkScreen.confirmLink(this, KOFI_URL, true)
+            ).tooltip(Tooltip.create(Component.translatable("pavelet.config.kofi.tooltip")))
+                    .bounds(this.width - kofiW - 8, bottomY, kofiW, 18).build());
+        } else if (rightSpace >= 20) {
+            int kofiW = 20;
+            this.addRenderableWidget(Button.builder(
+                    Component.literal("§d♥"),
+                    ConfirmLinkScreen.confirmLink(this, KOFI_URL, true)
+            ).tooltip(Tooltip.create(Component.translatable("pavelet.config.kofi.tooltip")))
+                    .bounds(this.width - kofiW - 8, bottomY, kofiW, 18).build());
+        }
     }
 
     @Override

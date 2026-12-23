@@ -94,5 +94,6 @@
   "pavelet.config.allowCustomPlayerPresets.desc": "Allow players to create and use personal presets from their client on this server (validated against safe blocks and terrain tags).",
   "pavelet.config.category.presets": "Path Presets",
   "pavelet.config.category.presets.tooltip": "Manage, customize, and edit path preset palettes in-game",
-  "pavelet.config.category.materials": "Materials"
+  "pavelet.config.category.materials": "Materials",
+  "pavelet.config.kofi.tooltip": "Support Pavelet development on Ko-fi (opens confirmation dialog)"
 }

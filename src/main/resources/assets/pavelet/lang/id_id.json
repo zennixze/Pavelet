@@ -94,5 +94,6 @@
   "pavelet.config.allowCustomPlayerPresets.desc": "Izinkan pemain membuat dan memakai preset pribadi dari client mereka di server ini (divalidasi ketat terhadap blok aman dan tag terrain).",
   "pavelet.config.category.presets": "Preset Jalur",
   "pavelet.config.category.presets.tooltip": "Kelola, sesuaikan, dan edit palet preset jalur langsung di dalam game",
-  "pavelet.config.category.materials": "Material"
+  "pavelet.config.category.materials": "Material",
+  "pavelet.config.kofi.tooltip": "Dukung pengembangan Pavelet di Ko-fi (membuka dialog konfirmasi)"
 }
