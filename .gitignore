@@ -1,0 +1,55 @@
+# Gradle
+.gradle/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Fabric / Minecraft
+/run/
+/config/
+/.fabric/
+/crash-reports/
+
+# Documentation & Planning Docs
+.superpowers/
+docs/
+PRD.md
+
+# Environment & Secrets (Gatekeeper)
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.jks
+*.keystore
+
+# JVM Crash Logs & Dumps
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+bin/
+
+# Logs & OS Metadata
+/logs/
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+MANUAL_QA_TEST_CASES.md
+GEMINI.md
+/.gemini
+/graphify-out
+/.github/modernize/

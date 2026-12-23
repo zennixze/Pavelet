@@ -1,0 +1,35 @@
+{
+  "format_version": 1,
+  "name": "Gravel Trail",
+  "translation_key": "preset.pavelet.gravel_trail",
+  "seed": 202,
+  "default_radius": 2,
+  "noise_scale": 0.18,
+  "edge_jitter": 0.45,
+  "replaceable_tag": "#pavelet:natural_terrains",
+  "fill_block": "minecraft:dirt",
+  "terraform_steep_sections": true,
+  "clear_foliage": true,
+  "palette": [
+    {
+      "block": "minecraft:gravel",
+      "weight": 65.0,
+      "zone": "core"
+    },
+    {
+      "block": "minecraft:coarse_dirt",
+      "weight": 35.0,
+      "zone": "any"
+    },
+    {
+      "block": "minecraft:cobblestone",
+      "weight": 20.0,
+      "zone": "edge"
+    },
+    {
+      "block": "minecraft:rooted_dirt",
+      "weight": 25.0,
+      "zone": "border"
+    }
+  ]
+}

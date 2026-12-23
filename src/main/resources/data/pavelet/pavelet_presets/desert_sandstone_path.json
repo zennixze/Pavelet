@@ -1,0 +1,35 @@
+{
+  "format_version": 1,
+  "name": "Desert Sandstone Path",
+  "translation_key": "preset.pavelet.desert_sandstone_path",
+  "seed": 303,
+  "default_radius": 3,
+  "noise_scale": 0.14,
+  "edge_jitter": 0.35,
+  "replaceable_tag": "#pavelet:natural_terrains",
+  "fill_block": "minecraft:sand",
+  "terraform_steep_sections": true,
+  "clear_foliage": true,
+  "palette": [
+    {
+      "block": "minecraft:smooth_sandstone",
+      "weight": 55.0,
+      "zone": "core"
+    },
+    {
+      "block": "minecraft:sandstone",
+      "weight": 35.0,
+      "zone": "any"
+    },
+    {
+      "block": "minecraft:cut_sandstone",
+      "weight": 25.0,
+      "zone": "edge"
+    },
+    {
+      "block": "minecraft:terracotta",
+      "weight": 20.0,
+      "zone": "border"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.pavelet.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MouseScrollMixin",
+    "HudOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
