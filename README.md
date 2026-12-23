@@ -11,6 +11,12 @@
 
 **Build natural, winding paths and roads with vanilla tools, smooth waypoint curves, and live 3D previews.**
 
+<br />
+
+<img width="800" height="450" alt="Plotting waypoints, previewing 3D block holograms, and building a winding path with Pavelet" src="https://github.com/user-attachments/assets/71762481-90aa-43a6-a7e0-697fd43f4b98" />
+
+*Plot waypoints, preview textured 3D holograms, and build organic winding paths in seconds.*
+
 </div>
 
 Pavelet makes building roads and trails effortless. Hold a wooden shovel to plot smooth, curved pathways with live 3D block previews. It naturally blends dirt, gravel, cobblestone, and surrounding terrain—giving your worlds organic, hand-crafted paths without placing every block by hand.
@@ -33,6 +39,14 @@ Pavelet makes building roads and trails effortless. Hold a wooden shovel to plot
 - **Blueprint Mode for Vanilla Servers**: Works seamlessly on unmodded servers as a pure client-side visual guide. Lock your stencil with `Shift + Right Click` to build by hand with zero-packet hotbar slot hints, optional Auto-Pick (off by default for strict anti-cheat servers), and automatic completion once the path is finished.
 - **Multiplayer & Co-Op Previews**: Nearby teammates (or nearby players if you aren't on a team) can see your planned routes (lavender) and active builds (amber) within 48 blocks. Vanilla clients on a Pavelet server can still plot and build paths with their tool and commands.
 - **In-Game Config & Preset Editor**: Open the 4-tab settings screen through **Mod Menu** (even from the Title Screen) to adjust visuals, review gameplay rules, check a live Survival material list, or build custom road palettes using a searchable visual Block Picker—no manual JSON editing needed.
+
+<div align="center">
+
+<img width="800" height="450" alt="Progressive Survival mode path building with Pavelet's live 3D build guide" src="https://github.com/user-attachments/assets/15c0e381-736b-4b48-a918-2727b48beede" />
+
+*Fair Survival mode: walk along the 3D build guide while Pavelet places blocks progressively and deducts materials one by one.*
+
+</div>
 
 ---
 
