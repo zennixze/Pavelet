@@ -55,6 +55,8 @@ public class PathBuildTask {
     private final ResourceKey<Level> dimension;
     private final PathPreset preset;
     private final Identifier boundToolId;
+    private final boolean allowPaletteBlockMatch;
+    private final boolean personalPreset;
     private final LinkedHashSet<BlockPos> remainingPositions;
     private final List<BlockChangeSnapshot> recordedChanges = new ArrayList<>();
     private final Map<BlockPos, Item> deductedItemsByPos = new HashMap<>();
@@ -81,6 +83,37 @@ public class PathBuildTask {
             PathPreset preset,
             Identifier boundToolId
     ) {
+        this(playerId, plannedGroundPositions, targetBlockStates, foliageToClear, isCreative, buildMode, dimension, preset, boundToolId, true);
+    }
+
+    public PathBuildTask(
+            UUID playerId,
+            List<BlockPos> plannedGroundPositions,
+            Map<BlockPos, BlockState> targetBlockStates,
+            Map<BlockPos, List<BlockPos>> foliageToClear,
+            boolean isCreative,
+            BuildMode buildMode,
+            ResourceKey<Level> dimension,
+            PathPreset preset,
+            Identifier boundToolId,
+            boolean allowPaletteBlockMatch
+    ) {
+        this(playerId, plannedGroundPositions, targetBlockStates, foliageToClear, isCreative, buildMode, dimension, preset, boundToolId, allowPaletteBlockMatch, !allowPaletteBlockMatch);
+    }
+
+    public PathBuildTask(
+            UUID playerId,
+            List<BlockPos> plannedGroundPositions,
+            Map<BlockPos, BlockState> targetBlockStates,
+            Map<BlockPos, List<BlockPos>> foliageToClear,
+            boolean isCreative,
+            BuildMode buildMode,
+            ResourceKey<Level> dimension,
+            PathPreset preset,
+            Identifier boundToolId,
+            boolean allowPaletteBlockMatch,
+            boolean personalPreset
+    ) {
         this.playerId = Objects.requireNonNull(playerId, "playerId must not be null");
         this.plannedGroundPositions = plannedGroundPositions != null ? List.copyOf(plannedGroundPositions) : List.of();
         this.targetBlockStates = targetBlockStates != null ? Map.copyOf(targetBlockStates) : Map.of();
@@ -90,7 +123,13 @@ public class PathBuildTask {
         this.dimension = dimension;
         this.preset = preset;
         this.boundToolId = boundToolId != null ? boundToolId : PlayerPaveletData.getDefaultBoundTool();
+        this.allowPaletteBlockMatch = allowPaletteBlockMatch;
+        this.personalPreset = personalPreset;
         this.remainingPositions = new LinkedHashSet<>(this.plannedGroundPositions);
+    }
+
+    public boolean isPersonalPreset() {
+        return personalPreset;
     }
 
     public PathBuildTask(
@@ -384,7 +423,7 @@ public class PathBuildTask {
             return false;
         }
         if (preset != null) {
-            return GroundScanner.isMatchPreset(currentState, preset);
+            return GroundScanner.isMatchPreset(currentState, preset, allowPaletteBlockMatch);
         }
         return true;
     }

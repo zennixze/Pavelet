@@ -1,10 +1,11 @@
 package com.pavelet.client.input;
 
+import com.pavelet.client.network.ClientPresetSyncHelper;
+import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.network.c2s.AdjustRadiusPayload;
-import com.pavelet.network.c2s.SelectPresetPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -58,21 +59,16 @@ public final class ScrollInputHandler {
         PlayerPaveletData data = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(client.player);
         int currentRadius = data.radiusOverride();
         Identifier currentPreset = data.activePreset();
-        List<Identifier> availablePresets = PathPresetManager.getAllPresetIds();
+        List<Identifier> availablePresets = PathPresetManager.getAvailablePresetIds(
+                PaveletServerState.canUsePersonalPresets(client));
 
         NetworkActionCallback callback = new NetworkActionCallback() {
             @Override
             public void onSelectPreset(Identifier presetId) {
-                PlayerPaveletData current = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(client.player);
-                com.pavelet.client.interaction.ClientInteractionHandler.setPlayerData(client.player, current.withPreset(presetId));
-                com.pavelet.client.session.BlueprintProgressTracker.reset();
-                PathPreset preset = PathPresetManager.getPreset(presetId);
+                PathPreset preset = PathPresetManager.getClientPreset(presetId);
                 String name = com.pavelet.client.hud.PaveletHudOverlay.resolvePresetDisplayName(preset, presetId);
                 com.pavelet.client.hud.PaveletHudOverlay.showPresetSelected(client.player, presetId, name);
-
-                if (ClientPlayNetworking.canSend(SelectPresetPayload.TYPE)) {
-                    ClientPlayNetworking.send(new SelectPresetPayload(presetId));
-                }
+                ClientPresetSyncHelper.selectAndSyncPreset(client, presetId);
             }
 
             @Override

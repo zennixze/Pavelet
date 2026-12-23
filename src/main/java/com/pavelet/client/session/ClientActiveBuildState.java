@@ -36,6 +36,7 @@ public final class ClientActiveBuildState {
     private Map<BlockPos, BlockState> cachedPlannedStates = null;
     private PathPreset cachedPreset = null;
     private boolean cachedProtectCoreZone = true;
+    private boolean cachedAllowPaletteBlockMatch = true;
 
     private ClientActiveBuildState() {
         // Singleton
@@ -125,15 +126,18 @@ public final class ClientActiveBuildState {
             return Collections.emptyMap();
         }
         boolean protectCoreZone = PaveletServerState.getEffectiveConfig().protectCoreZone;
+        boolean allowPaletteBlockMatch = PaveletServerState.shouldAllowPaletteBlockMatch(preset);
         if (cachedPlannedStates != null
                 && protectCoreZone == cachedProtectCoreZone
+                && allowPaletteBlockMatch == cachedAllowPaletteBlockMatch
                 && Objects.equals(preset, cachedPreset)) {
             return cachedPlannedStates;
         }
         cachedPreset = preset;
         cachedProtectCoreZone = protectCoreZone;
+        cachedAllowPaletteBlockMatch = allowPaletteBlockMatch;
         cachedPlannedStates = PathGenerator.computePlannedBlockStates(
-                level, waypoints, preset, radius, protectCoreZone);
+                level, waypoints, preset, radius, protectCoreZone, allowPaletteBlockMatch);
         return cachedPlannedStates;
     }
 }

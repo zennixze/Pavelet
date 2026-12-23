@@ -30,7 +30,7 @@ Pavelet makes building roads and trails effortless. Hold a wooden shovel to plot
 - **Live 3D Previews & Block Holograms**:
   - See glowing waypoint markers, a centerline, boundary guides (blue when you have enough supplies, orange-red when you're short), and a dashed preview line to your crosshair.
   - Preview the exact blocks in 3D using semi-transparent textures that honor your resource packs, biome colors, and modded blocks. Choose between **Textured** (default), **Tinted**, and **Wireframe** styles with adjustable opacity (`20%–85%`).
-- **Works Across All Biomes & Terrain**: Conforms naturally to hills, steep slopes, caves, and bridges across the Overworld, Nether, and The End, clearing grass, flowers, snow, and tall plants along the way while automatically protecting player structures, chests, and ores.
+- **Works Across All Biomes & Terrain**: Conforms naturally to hills, steep slopes, caves, and bridges across the Overworld, Nether, and The End, clearing grass, flowers, snow, and tall plants along the way while automatically protecting player structures, farmland, chests, and ores.
 - **Fair Survival Mode**:
   - Checks your inventory, Shulker Boxes, and Bundles before starting, then builds progressively as you walk nearby—deducting materials one block at a time and applying vanilla tool durability (with automatic spare tool swapping).
   - Keeps a 3D build guide visible while you walk so you can watch blocks fill in one by one, pauses cleanly if you run out of materials mid-build, and lets you cancel anytime via `/pavelet cancel`.
@@ -105,7 +105,7 @@ All 9 keybinds can be customized in Minecraft's Controls menu under **Pavelet** 
 
 Pavelet includes 4 built-in presets (*Rustic Dirt Path*, *Stone & Cobble Road*, *Gravel Trail*, and *Desert Sandstone Path*) and automatically creates `config/pavelet/presets/` on first launch.
 
-You can create, copy, edit, or reset presets directly in-game via **Mod Menu → Pavelet → Path Presets**, or add JSON files to `config/pavelet/presets/` (or a datapack under `data/<namespace>/pavelet_presets/`):
+You can create, copy, edit, or reset presets directly in-game via **Mod Menu → Pavelet → Path Presets**, or add JSON files to `config/pavelet/presets/` (or a datapack under `data/<namespace>/pavelet_presets/`). On multiplayer servers that allow custom player presets (enabled by default), server presets remain read-only while you can create, copy, and edit your own personal presets stored locally on your client—validated safely by the server before building:
 
 ```json
 {
@@ -137,8 +137,8 @@ Palette zones control where each block appears across the width of the path: `co
 
 ## ⚙️ Server Administration & Compatibility
 
-- **Server Settings (`config/pavelet.json`)**: Customize Survival material/durability rules, proximity build speed and reach, path length limits, and `allowSurvivalAutoBuild` (turn OFF to keep synced presets and co-op previews while limiting Survival players to manual Blueprint mode). Remote servers automatically sync their rules and lock server-only settings in the client GUI.
-- **Permissions**: Regular players can use Pavelet out of the box, while admin commands require OP level 2+. Optional Fabric Permissions API nodes: `pavelet.use`, `pavelet.waypoint.use`, and `pavelet.admin`.
+- **Server Settings (`config/pavelet.json`)**: Customize Survival material/durability rules, proximity build speed and reach, path length limits, `allowSurvivalAutoBuild` (turn OFF to keep synced presets and co-op previews while limiting Survival players to manual Blueprint mode), and `allowCustomPlayerPresets` (controls whether players can use personal client presets for server builds). Remote servers automatically sync their rules and lock server-only settings and server presets in the client GUI.
+- **Permissions**: Regular players can use Pavelet and personal presets out of the box, while admin commands require OP level 2+. Optional Fabric Permissions API nodes: `pavelet.use`, `pavelet.waypoint.use`, `pavelet.custom_preset`, and `pavelet.admin`.
 - **Safety & Protection**: Respects vanilla spawn protection, blocks Spectator mode everywhere (and Adventure mode on servers), and exposes `PaveletBlockEditCallback` for land-claim mod integrations.
 - **Vanilla Clients**: Players without the mod installed can still join a Pavelet server safely and build paths using their bound tool and commands.
 - **Languages**: Available in English (`en_us`) and Indonesian (`id_id`).
@@ -161,7 +161,7 @@ Palette zones control where each block appears across the width of the path: `co
 git clone https://github.com/zennixze/Pavelet.git
 cd Pavelet
 
-# Build the mod JAR (output: build/libs/pavelet-1.0.0-beta.1+26.2.jar)
+# Build the mod JAR (output: build/libs/pavelet-1.0.0-beta.2+26.2.jar)
 ./gradlew build
 
 # Run unit tests

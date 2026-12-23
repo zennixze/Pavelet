@@ -28,12 +28,15 @@
   "pavelet.hud.blueprint_completed": "§7[§6Pavelet Blueprint§7] §a✔ Cetak Biru Selesai! §7(%d blok)",
   "pavelet.hud.blueprint_target": "§7[§6Pavelet Blueprint§7] Target: §b%s §7(Zona: %s)",
   "pavelet.hud.survival_autobuild_disabled": "§7[§6Pavelet§7] §eAuto-build Survival dinonaktifkan oleh server. Gunakan Shift+Klik Kanan untuk mengunci cetak biru visual.",
+  "pavelet.hud.personal_preset_disabled": "§c[Pavelet] Preset pribadi dinonaktifkan oleh server ini.",
+  "pavelet.hud.personal_preset_unavailable": "§c[Pavelet] Preset pribadi aktif tidak tersedia atau dinonaktifkan oleh server. Dikembalikan ke preset default.",
 
   "preset.pavelet.rustic_dirt_path": "Jalan Tanah Pedesaan",
   "preset.pavelet.stone_cobble_road": "Jalan Berbatu",
   "preset.pavelet.gravel_trail": "Jalur Kerikil",
   "preset.pavelet.desert_sandstone_path": "Jalur Batu Pasir Gurun",
 
+  "tag.block.pavelet.natural_terrains": "Medan Alami",
   "tag.block.pavelet.whitelisted_soils": "Tanah yang Diizinkan",
   "tag.block.pavelet.replaceable_foliage": "Dedaunan yang Dapat Diganti",
 
@@ -87,6 +90,8 @@
   "pavelet.config.protectCoreZone.desc": "Mencegah variasi tepi mengikis bagian tengah inti jalan.",
   "pavelet.config.allowSurvivalAutoBuild": "Auto-Build Survival",
   "pavelet.config.allowSurvivalAutoBuild.desc": "Izinkan pemain Survival memasang jalur otomatis di server ini. Matikan (OFF) untuk tetap memakai sinkronisasi preset & pratinjau co-op dengan panduan Blueprint manual di Survival.",
+  "pavelet.config.allowCustomPlayerPresets": "Preset Pribadi Pemain",
+  "pavelet.config.allowCustomPlayerPresets.desc": "Izinkan pemain membuat dan memakai preset pribadi dari client mereka di server ini (divalidasi ketat terhadap blok aman dan tag terrain).",
   "pavelet.config.category.presets": "Preset Jalur",
   "pavelet.config.category.presets.tooltip": "Kelola, sesuaikan, dan edit palet preset jalur langsung di dalam game",
   "pavelet.config.category.materials": "Material"

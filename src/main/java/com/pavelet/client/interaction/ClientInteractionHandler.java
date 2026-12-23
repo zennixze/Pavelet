@@ -219,7 +219,7 @@ public final class ClientInteractionHandler {
                 } else {
                     PaveletConfig effectiveConfig = PaveletServerState.getEffectiveConfig();
                     int effectiveRadius = data.radiusOverride() > 0 ? data.radiusOverride() : effectiveConfig.defaultRadius;
-                    var activePreset = com.pavelet.data.preset.PathPresetManager.getPreset(data.activePreset());
+                    var activePreset = com.pavelet.data.preset.PathPresetManager.getClientPreset(data.activePreset());
                     var planned = session.getOrComputePlannedStates(world, activePreset, effectiveRadius);
                     var snapshot = com.pavelet.client.session.BlueprintProgressTracker.evaluateProgress(
                             planned, world::hasChunkAt, world::getBlockState);

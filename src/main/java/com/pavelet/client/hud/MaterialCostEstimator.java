@@ -134,21 +134,25 @@ public final class MaterialCostEstimator {
         }
 
         ClientWaypointSession session = ClientWaypointSession.getInstance();
+        boolean allowPaletteBlockMatch = PaveletServerState.shouldAllowPaletteBlockMatch(preset);
         Map<BlockPos, BlockState> plannedStates;
         if (session.getWaypoints().equals(waypoints)
                 && protectCoreZone == PaveletServerState.getEffectiveConfig().protectCoreZone) {
             // While a Visual Blueprint stencil is locked, avoid clobbering its frozen planned snapshot
             // if a GUI preview (e.g. Materials tab) inspects a different draft preset or radius.
-            Map<BlockPos, BlockState> existingCached = session.getCachedPlannedStatesIfMatching(preset, radius, protectCoreZone);
+            Map<BlockPos, BlockState> existingCached = session.getCachedPlannedStatesIfMatching(
+                    preset, radius, protectCoreZone, allowPaletteBlockMatch);
             if (existingCached != null) {
                 plannedStates = existingCached;
             } else if (PaveletServerState.isStencilLocked()) {
-                plannedStates = PathGenerator.computePlannedBlockStates(level, waypoints, preset, radius, protectCoreZone);
+                plannedStates = PathGenerator.computePlannedBlockStates(
+                        level, waypoints, preset, radius, protectCoreZone, allowPaletteBlockMatch);
             } else {
                 plannedStates = session.getOrComputePlannedStates(level, preset, radius);
             }
         } else {
-            plannedStates = PathGenerator.computePlannedBlockStates(level, waypoints, preset, radius, protectCoreZone);
+            plannedStates = PathGenerator.computePlannedBlockStates(
+                    level, waypoints, preset, radius, protectCoreZone, allowPaletteBlockMatch);
         }
 
         Map<Item, Integer> required = new LinkedHashMap<>();

@@ -171,11 +171,30 @@ public final class PresetDiskIO {
         return Identifier.tryParse(namespace + ":" + path);
     }
 
-    public static void loadConfigPresets() {
+    public static boolean presetFileExists(Identifier presetId) {
+        if (presetId == null) {
+            return false;
+        }
         try {
             Path presetsDir = getConfigPresetsDir();
             if (!Files.exists(presetsDir)) {
-                return;
+                return false;
+            }
+            return Files.exists(resolvePresetFile(presetsDir, presetId));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Reads all valid JSON presets from config/pavelet/presets/ without mutating PathPresetManager.
+     */
+    public static java.util.List<PathPreset> readConfigPresetsFromDisk() {
+        java.util.List<PathPreset> loaded = new java.util.ArrayList<>();
+        try {
+            Path presetsDir = getConfigPresetsDir();
+            if (!Files.exists(presetsDir)) {
+                return loaded;
             }
 
             try (Stream<Path> stream = Files.walk(presetsDir, 6)) {
@@ -194,7 +213,7 @@ public final class PresetDiskIO {
                                 PathPreset preset = PathPreset.CODEC.parse(JsonOps.INSTANCE, json)
                                         .getOrThrow(msg -> new IllegalStateException("Invalid preset JSON in " + file + ": " + msg));
 
-                                PathPresetManager.registerPreset(preset.withId(presetId));
+                                loaded.add(preset.withId(presetId));
                             } catch (Exception e) {
                                 LOGGER.error("[Pavelet] Failed to load preset from config file {}", file, e);
                             }
@@ -202,6 +221,13 @@ public final class PresetDiskIO {
             }
         } catch (Exception e) {
             LOGGER.error("[Pavelet] Error scanning config presets directory", e);
+        }
+        return loaded;
+    }
+
+    public static void loadConfigPresets() {
+        for (PathPreset preset : readConfigPresetsFromDisk()) {
+            PathPresetManager.registerPreset(preset);
         }
     }
 
@@ -214,11 +240,10 @@ public final class PresetDiskIO {
         return target;
     }
 
-    public static boolean savePresetToConfig(PathPreset preset) {
+    public static boolean writePresetFileOnly(PathPreset preset) {
         if (preset == null || preset.id() == null) {
             return false;
         }
-
         try {
             Path presetsDir = getConfigPresetsDir();
             if (!Files.exists(presetsDir)) {
@@ -235,12 +260,34 @@ public final class PresetDiskIO {
 
             String formattedJson = GSON.toJson(json);
             Files.writeString(file, formattedJson, StandardCharsets.UTF_8);
-
-            PathPresetManager.registerPreset(preset);
             LOGGER.info("[Pavelet] Saved preset '{}' to {}", preset.id(), file);
             return true;
         } catch (Exception e) {
             LOGGER.error("[Pavelet] Failed to save preset '{}' to config directory", preset.id(), e);
+            return false;
+        }
+    }
+
+    public static boolean savePresetToConfig(PathPreset preset) {
+        boolean saved = writePresetFileOnly(preset);
+        if (saved) {
+            PathPresetManager.registerPreset(preset);
+        }
+        return saved;
+    }
+
+    public static boolean deletePresetFileOnly(Identifier presetId) {
+        if (presetId == null) {
+            return false;
+        }
+        try {
+            Path presetsDir = getConfigPresetsDir();
+            Path file = resolvePresetFile(presetsDir, presetId);
+            boolean deleted = Files.deleteIfExists(file);
+            LOGGER.info("[Pavelet] Deleted preset '{}' (file deleted: {})", presetId, deleted);
+            return deleted;
+        } catch (Exception e) {
+            LOGGER.error("[Pavelet] Failed to delete preset '{}'", presetId, e);
             return false;
         }
     }
@@ -254,17 +301,9 @@ public final class PresetDiskIO {
             return false;
         }
 
-        try {
-            Path presetsDir = getConfigPresetsDir();
-            Path file = resolvePresetFile(presetsDir, presetId);
-            boolean deleted = Files.deleteIfExists(file);
-            PathPresetManager.unregisterPreset(presetId);
-            LOGGER.info("[Pavelet] Deleted preset '{}' (file deleted: {})", presetId, deleted);
-            return deleted;
-        } catch (Exception e) {
-            LOGGER.error("[Pavelet] Failed to delete preset '{}'", presetId, e);
-            return false;
-        }
+        boolean deleted = deletePresetFileOnly(presetId);
+        PathPresetManager.unregisterPreset(presetId);
+        return deleted;
     }
 
     /**

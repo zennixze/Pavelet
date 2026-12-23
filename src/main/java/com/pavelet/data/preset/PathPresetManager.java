@@ -60,11 +60,15 @@ public class PathPresetManager implements ResourceManagerReloadListener {
 
     private static final Map<Identifier, PathPreset> PRESETS = new ConcurrentHashMap<>();
     private static final Set<Identifier> DATAPACK_PRESET_IDS = ConcurrentHashMap.newKeySet();
+    private static final Set<Identifier> SERVER_PRESET_IDS = ConcurrentHashMap.newKeySet();
+    private static final Map<Identifier, PathPreset> PERSONAL_PRESETS = new ConcurrentHashMap<>();
 
     public static synchronized void init() {
         LOGGER.info("[Pavelet] Initializing PathPresetManager...");
         PRESETS.clear();
         DATAPACK_PRESET_IDS.clear();
+        SERVER_PRESET_IDS.clear();
+        PERSONAL_PRESETS.clear();
         PresetDiskIO.loadBuiltinPresets();
         PresetDiskIO.ensureConfigPresetsSeeded();
         PresetDiskIO.loadConfigPresets();
@@ -87,21 +91,68 @@ public class PathPresetManager implements ResourceManagerReloadListener {
     }
 
     /**
-     * Atomically replaces the client-side preset registry with the server's authoritative synced presets.
+     * Atomically replaces the client-side server preset registry with the server's authoritative synced presets.
      */
     public static synchronized void replaceAllPresets(List<PathPreset> syncedPresets) {
         PRESETS.clear();
         DATAPACK_PRESET_IDS.clear();
+        SERVER_PRESET_IDS.clear();
+        PERSONAL_PRESETS.clear();
         if (syncedPresets != null) {
             for (PathPreset preset : syncedPresets) {
                 if (preset != null && preset.id() != null) {
                     PRESETS.put(preset.id(), preset);
+                    SERVER_PRESET_IDS.add(preset.id());
                 }
             }
         }
         if (!PRESETS.containsKey(FALLBACK_PRESET.id())) {
             PRESETS.put(FALLBACK_PRESET.id(), FALLBACK_PRESET);
+            SERVER_PRESET_IDS.add(FALLBACK_PRESET.id());
         }
+    }
+
+    /**
+     * Merges synced remote server presets (stored in {@code PRESETS}, read-only, taking precedence on ID collisions)
+     * with non-colliding local custom presets from config/pavelet/presets/ (stored separately in {@code PERSONAL_PRESETS}
+     * so server-side registry lookups never confuse personal client presets with server presets).
+     */
+    public static synchronized void mergeServerAndLocalPresets(List<PathPreset> syncedServerPresets) {
+        mergeServerAndLocalPresets(syncedServerPresets, PresetDiskIO.readConfigPresetsFromDisk());
+    }
+
+    /**
+     * Pure testable overload merging server presets with a provided list of local custom presets.
+     */
+    public static synchronized void mergeServerAndLocalPresets(
+            List<PathPreset> syncedServerPresets,
+            List<PathPreset> localDiskPresets
+    ) {
+        replaceAllPresets(syncedServerPresets);
+        if (localDiskPresets != null) {
+            for (PathPreset local : localDiskPresets) {
+                if (local == null || local.id() == null) {
+                    continue;
+                }
+                Identifier id = local.id();
+                if (SERVER_PRESET_IDS.contains(id) || PresetDiskIO.isBuiltinPresetId(id)) {
+                    continue;
+                }
+                PERSONAL_PRESETS.put(id, local);
+            }
+        }
+    }
+
+    public static boolean isServerPreset(Identifier id) {
+        return id != null && SERVER_PRESET_IDS.contains(id);
+    }
+
+    public static boolean isPersonalLocalPreset(Identifier id) {
+        return id != null && PERSONAL_PRESETS.containsKey(id) && !SERVER_PRESET_IDS.contains(id);
+    }
+
+    public static boolean isRemoteMergedMode() {
+        return !SERVER_PRESET_IDS.isEmpty();
     }
 
     public static boolean isBuiltinPreset(Identifier id) {
@@ -113,7 +164,7 @@ public class PathPresetManager implements ResourceManagerReloadListener {
     }
 
     public static boolean isDeletableCustomPreset(Identifier id) {
-        return id != null && !isBuiltinPreset(id) && !isDatapackPreset(id);
+        return id != null && !isBuiltinPreset(id) && !isDatapackPreset(id) && !isServerPreset(id);
     }
 
     public static PresetOrigin getPresetOrigin(Identifier id) {
@@ -128,6 +179,36 @@ public class PathPresetManager implements ResourceManagerReloadListener {
 
     public static boolean savePresetToConfig(PathPreset preset) {
         return PresetDiskIO.savePresetToConfig(preset);
+    }
+
+    /**
+     * Saves a personal custom preset to local config disk and keeps it strictly in {@code PERSONAL_PRESETS}
+     * when connected to a remote server. Never overwrites a server-owned or built-in preset.
+     */
+    public static synchronized boolean savePersonalPresetToConfig(PathPreset preset) {
+        if (preset == null || preset.id() == null || isServerPreset(preset.id()) || isBuiltinPreset(preset.id())) {
+            return false;
+        }
+        if (isRemoteMergedMode()) {
+            boolean saved = PresetDiskIO.writePresetFileOnly(preset);
+            if (saved) {
+                PERSONAL_PRESETS.put(preset.id(), preset);
+            }
+            return saved;
+        }
+        return PresetDiskIO.savePresetToConfig(preset);
+    }
+
+    public static synchronized boolean deletePersonalPresetFromConfig(Identifier presetId) {
+        if (presetId == null || !isDeletableCustomPreset(presetId)) {
+            return false;
+        }
+        if (isRemoteMergedMode()) {
+            boolean deleted = PresetDiskIO.deletePresetFileOnly(presetId);
+            PERSONAL_PRESETS.remove(presetId);
+            return deleted;
+        }
+        return PresetDiskIO.deletePresetFromConfig(presetId);
     }
 
     public static boolean deletePresetFromConfig(Identifier presetId) {
@@ -176,6 +257,8 @@ public class PathPresetManager implements ResourceManagerReloadListener {
             PRESETS.putAll(loaded);
             DATAPACK_PRESET_IDS.clear();
             DATAPACK_PRESET_IDS.addAll(datapackIds);
+            SERVER_PRESET_IDS.clear();
+            PERSONAL_PRESETS.clear();
             PresetDiskIO.loadConfigPresets();
         }
         LOGGER.info("[Pavelet] Successfully loaded {} path preset(s) ({} from datapacks)", PRESETS.size(), datapackIds.size());
@@ -210,6 +293,57 @@ public class PathPresetManager implements ResourceManagerReloadListener {
                 .toList();
     }
 
+    /**
+     * Resolves a preset on the client, checking authoritative server/local presets first
+     * and then personal client presets before falling back to {@link #FALLBACK_PRESET}.
+     */
+    public static PathPreset getClientPreset(Identifier id) {
+        if (id == null) {
+            return FALLBACK_PRESET;
+        }
+        PathPreset serverOrLocal = PRESETS.get(id);
+        if (serverOrLocal != null) {
+            return serverOrLocal;
+        }
+        PathPreset personal = PERSONAL_PRESETS.get(id);
+        return personal != null ? personal : FALLBACK_PRESET;
+    }
+
+    /**
+     * Returns true if {@code id} exists in either server/local presets or client personal presets.
+     */
+    public static boolean hasClientPreset(Identifier id) {
+        return id != null && (PRESETS.containsKey(id) || PERSONAL_PRESETS.containsKey(id));
+    }
+
+    public static List<Identifier> getAvailablePresetIds(boolean includePersonal) {
+        if (!includePersonal || PERSONAL_PRESETS.isEmpty()) {
+            return getAllPresetIds();
+        }
+        java.util.Set<Identifier> merged = new java.util.HashSet<>(PRESETS.keySet());
+        merged.addAll(PERSONAL_PRESETS.keySet());
+        if (merged.isEmpty()) {
+            return List.of(FALLBACK_PRESET.id());
+        }
+        return merged.stream()
+                .sorted(Comparator.comparing(Identifier::toString))
+                .toList();
+    }
+
+    public static List<PathPreset> getAvailablePresets(boolean includePersonal) {
+        if (!includePersonal || PERSONAL_PRESETS.isEmpty()) {
+            return List.copyOf(getAllPresets());
+        }
+        Map<Identifier, PathPreset> merged = new java.util.HashMap<>(PERSONAL_PRESETS);
+        merged.putAll(PRESETS); // Server presets always take precedence on ID collisions
+        if (merged.isEmpty()) {
+            return List.of(FALLBACK_PRESET);
+        }
+        return merged.values().stream()
+                .sorted(Comparator.comparing(p -> p.id().toString()))
+                .toList();
+    }
+
     public static void registerPreset(PathPreset preset) {
         if (preset != null && preset.id() != null) {
             PRESETS.put(preset.id(), preset);
@@ -220,6 +354,7 @@ public class PathPresetManager implements ResourceManagerReloadListener {
         if (presetId != null) {
             PRESETS.remove(presetId);
             DATAPACK_PRESET_IDS.remove(presetId);
+            PERSONAL_PRESETS.remove(presetId);
         }
     }
 }

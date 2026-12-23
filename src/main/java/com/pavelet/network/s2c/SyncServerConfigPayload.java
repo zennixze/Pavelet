@@ -1,15 +1,18 @@
 package com.pavelet.network.s2c;
 
 import com.pavelet.config.PaveletConfig;
+import com.pavelet.server.permission.PaveletPermissions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Server-to-client payload syncing server-authoritative gameplay rules so remote clients
- * render accurate Gameplay tab values, sufficiency rails, HUD costs, and waypoint limits.
+ * render accurate Gameplay tab values, sufficiency rails, HUD costs, waypoint limits,
+ * and per-player custom preset permissions.
  */
 public record SyncServerConfigPayload(
         int ticksPerBatch,
@@ -24,7 +27,9 @@ public record SyncServerConfigPayload(
         boolean protectCoreZone,
         String defaultTool,
         int defaultRadius,
-        boolean allowSurvivalAutoBuild
+        boolean allowSurvivalAutoBuild,
+        boolean allowCustomPlayerPresets,
+        boolean playerCanUseCustomPresets
 ) implements CustomPacketPayload {
 
     public static final Type<SyncServerConfigPayload> TYPE =
@@ -45,6 +50,8 @@ public record SyncServerConfigPayload(
                 ByteBufCodecs.STRING_UTF8.encode(buf, payload.defaultTool());
                 ByteBufCodecs.VAR_INT.encode(buf, payload.defaultRadius());
                 ByteBufCodecs.BOOL.encode(buf, payload.allowSurvivalAutoBuild());
+                ByteBufCodecs.BOOL.encode(buf, payload.allowCustomPlayerPresets());
+                ByteBufCodecs.BOOL.encode(buf, payload.playerCanUseCustomPresets());
             },
             buf -> new SyncServerConfigPayload(
                     ByteBufCodecs.VAR_INT.decode(buf),
@@ -59,9 +66,48 @@ public record SyncServerConfigPayload(
                     ByteBufCodecs.BOOL.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf)
             )
     );
+
+    /**
+     * Backwards-compatible 13-arg constructor defaulting custom preset flags to enabled.
+     */
+    public SyncServerConfigPayload(
+            int ticksPerBatch,
+            int maxSegmentLength,
+            int maxTotalPathLength,
+            boolean requireMaterialsInSurvival,
+            boolean consumeToolDurability,
+            boolean survivalProximityMode,
+            double survivalReachDistance,
+            int survivalBlocksPerSecond,
+            boolean requireCorrectToolType,
+            boolean protectCoreZone,
+            String defaultTool,
+            int defaultRadius,
+            boolean allowSurvivalAutoBuild
+    ) {
+        this(
+                ticksPerBatch,
+                maxSegmentLength,
+                maxTotalPathLength,
+                requireMaterialsInSurvival,
+                consumeToolDurability,
+                survivalProximityMode,
+                survivalReachDistance,
+                survivalBlocksPerSecond,
+                requireCorrectToolType,
+                protectCoreZone,
+                defaultTool,
+                defaultRadius,
+                allowSurvivalAutoBuild,
+                true,
+                true
+        );
+    }
 
     public SyncServerConfigPayload {
         ticksPerBatch = Math.clamp(ticksPerBatch, 5, 500);
@@ -71,10 +117,17 @@ public record SyncServerConfigPayload(
         survivalBlocksPerSecond = Math.clamp(survivalBlocksPerSecond, 1, 10);
         defaultTool = (defaultTool == null || defaultTool.isBlank()) ? "minecraft:wooden_shovel" : defaultTool.trim();
         defaultRadius = Math.clamp(defaultRadius, 1, 5);
+        playerCanUseCustomPresets = allowCustomPlayerPresets && playerCanUseCustomPresets;
     }
 
     public static SyncServerConfigPayload fromConfig(PaveletConfig config) {
+        return fromConfig(config, null);
+    }
+
+    public static SyncServerConfigPayload fromConfig(PaveletConfig config, ServerPlayer player) {
         PaveletConfig cfg = config != null ? config : PaveletConfig.getInstance();
+        boolean permitted = cfg.allowCustomPlayerPresets
+                && (player == null || PaveletPermissions.check(player, PaveletPermissions.PAVELET_CUSTOM_PRESET, 0));
         return new SyncServerConfigPayload(
                 cfg.ticksPerBatch,
                 cfg.maxSegmentLength,
@@ -88,7 +141,9 @@ public record SyncServerConfigPayload(
                 cfg.protectCoreZone,
                 cfg.defaultTool,
                 cfg.defaultRadius,
-                cfg.allowSurvivalAutoBuild
+                cfg.allowSurvivalAutoBuild,
+                cfg.allowCustomPlayerPresets,
+                permitted
         );
     }
 
@@ -124,6 +179,7 @@ public record SyncServerConfigPayload(
         effective.requireCorrectToolType = this.requireCorrectToolType;
         effective.protectCoreZone = this.protectCoreZone;
         effective.allowSurvivalAutoBuild = this.allowSurvivalAutoBuild;
+        effective.allowCustomPlayerPresets = this.allowCustomPlayerPresets;
         effective.validate();
         return effective;
     }

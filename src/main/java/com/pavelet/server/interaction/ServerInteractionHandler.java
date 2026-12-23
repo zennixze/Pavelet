@@ -168,13 +168,18 @@ public final class ServerInteractionHandler {
             return InteractionResult.FAIL;
         }
 
-        PathPreset preset = PathPresetManager.getPreset(data.activePreset());
+        var resolved = com.pavelet.server.session.ServerCustomPresetManager.resolvePreset(serverPlayer, data.activePreset());
+        PathPreset preset = resolved.preset();
+        if (resolved.missingOrDisallowed() || preset == null) {
+            setPlayerData(serverPlayer, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
+            preset = PathPresetManager.getPreset(PlayerPaveletData.DEFAULT_PRESET);
+        }
         if (preset == null || !(serverPlayer.level() instanceof ServerLevel serverLevel)) {
             return InteractionResult.PASS;
         }
 
         if (serverPlayer.isShiftKeyDown()) {
-            handlePathConfirm(serverPlayer, session, preset, data.radiusOverride());
+            handlePathConfirmWithResult(serverPlayer, session, preset, data.radiusOverride(), !resolved.isPersonal());
         } else {
             ServerWaypointSession.AddWaypointStatus status = session.addWaypointWithStatus(targetPos);
             if (status == ServerWaypointSession.AddWaypointStatus.ADDED) {
@@ -292,6 +297,19 @@ public final class ServerInteractionHandler {
      * Handles waypoint spline confirmation and returns true if construction started or the override prompt was issued.
      */
     public static boolean handlePathConfirmWithResult(ServerPlayer serverPlayer, ServerWaypointSession session, PathPreset preset, int radiusOverride) {
+        return handlePathConfirmWithResult(serverPlayer, session, preset, radiusOverride, true);
+    }
+
+    /**
+     * Handles waypoint spline confirmation with explicit control over palette block ground matching.
+     */
+    public static boolean handlePathConfirmWithResult(
+            ServerPlayer serverPlayer,
+            ServerWaypointSession session,
+            PathPreset preset,
+            int radiusOverride,
+            boolean allowPaletteBlockMatch
+    ) {
         if (serverPlayer == null || session == null) {
             return false;
         }
@@ -377,7 +395,8 @@ public final class ServerInteractionHandler {
         }
 
         List<BlockPos> waypoints = session.getWaypoints();
-        PathPlanResult plan = PathGenerator.planSplinePath(serverLevel, serverPlayer, waypoints, preset, radiusOverride, escrowCredits);
+        PathPlanResult plan = PathGenerator.planSplinePath(
+                serverLevel, serverPlayer, waypoints, preset, radiusOverride, escrowCredits, allowPaletteBlockMatch);
 
         if (plan.success()) {
             // Guard empty plans (0 valid replaceable ground blocks) so we never register a leaked
@@ -531,7 +550,7 @@ public final class ServerInteractionHandler {
      */
     public static void syncServerConfig(ServerPlayer player) {
         if (player != null && ServerPlayNetworking.canSend(player, SyncServerConfigPayload.TYPE)) {
-            ServerPlayNetworking.send(player, SyncServerConfigPayload.fromConfig(com.pavelet.config.PaveletConfig.getInstance()));
+            ServerPlayNetworking.send(player, SyncServerConfigPayload.fromConfig(com.pavelet.config.PaveletConfig.getInstance(), player));
         }
     }
 
@@ -548,6 +567,7 @@ public final class ServerInteractionHandler {
             lastOverridePromptTimes.remove(playerId);
             vanillaClientHintSent.remove(playerId);
             ServerCoopBroadcastHelper.removeActiveBuild(playerId);
+            com.pavelet.server.session.ServerCustomPresetManager.clearPersonalPreset(playerId);
         }
     }
 
@@ -558,6 +578,7 @@ public final class ServerInteractionHandler {
         lastConfirmTimes.clear();
         lastOverridePromptTimes.clear();
         vanillaClientHintSent.clear();
+        com.pavelet.server.session.ServerCustomPresetManager.clearAll();
     }
 
     /**

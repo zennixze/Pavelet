@@ -250,9 +250,56 @@ class GroundScannerTest {
         PathPreset orePreset = createPreset("minecraft:diamond_ore", "dirt");
         PathPreset chestPreset = createPreset("minecraft:chest", "dirt");
         PathPreset planksPreset = createPreset("minecraft:oak_planks", "dirt");
+        PathPreset farmlandPreset = createPreset("minecraft:farmland", "dirt");
 
         assertThat(GroundScanner.isMatchPreset(Blocks.DIAMOND_ORE.defaultBlockState(), orePreset)).isFalse();
         assertThat(GroundScanner.isMatchPreset(Blocks.CHEST.defaultBlockState(), chestPreset)).isFalse();
         assertThat(GroundScanner.isMatchPreset(Blocks.OAK_PLANKS.defaultBlockState(), planksPreset)).isFalse();
+        assertThat(GroundScanner.isMatchPreset(Blocks.FARMLAND.defaultBlockState(), farmlandPreset)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Natural terrain and stone/soil helpers exclude crafted building blocks and farmland")
+    void testNaturalTerrainExcludesCraftedBlocksAndFarmland() {
+        assertThat(GroundScanner.isProtectedStructure(Blocks.FARMLAND.defaultBlockState())).isTrue();
+        assertThat(GroundScanner.isSoil(Blocks.FARMLAND.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isStone(Blocks.COBBLESTONE.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isStone(Blocks.COBBLED_DEEPSLATE.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isStone(Blocks.STONE_BRICKS.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isStone(Blocks.SMOOTH_STONE.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isNaturalGround(Blocks.FARMLAND.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isNaturalGround(Blocks.STONE_BRICKS.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isNaturalGround(Blocks.SMOOTH_SANDSTONE.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isNaturalGround(Blocks.CUT_SANDSTONE.defaultBlockState())).isFalse();
+        assertThat(GroundScanner.isNaturalGround(Blocks.GLOWSTONE.defaultBlockState())).isFalse();
+
+        // Uncut natural blocks remain matched
+        assertThat(GroundScanner.isNaturalGround(Blocks.STONE.defaultBlockState())).isTrue();
+        assertThat(GroundScanner.isNaturalGround(Blocks.DEEPSLATE.defaultBlockState())).isTrue();
+        assertThat(GroundScanner.isNaturalGround(Blocks.SANDSTONE.defaultBlockState())).isTrue();
+        assertThat(GroundScanner.isNaturalGround(Blocks.GRASS_BLOCK.defaultBlockState())).isTrue();
+    }
+
+    @Test
+    @DisplayName("Strict terrain mode (allowPaletteBlockMatch=false) protects non-terrain building blocks even if listed in palette")
+    void testStrictTerrainModeProtectsNonTerrainPaletteBlocks() {
+        PathPreset brickPersonalPreset = createPreset("#pavelet:natural_terrains", "deepslate_bricks");
+
+        // Normal/server presets allow repainting existing palette blocks
+        assertThat(GroundScanner.isMatchPreset(Blocks.DEEPSLATE_BRICKS.defaultBlockState(), brickPersonalPreset, true)).isTrue();
+
+        // Strict terrain mode for remote personal presets rejects non-terrain building blocks while still matching terrain
+        assertThat(GroundScanner.isMatchPreset(Blocks.DEEPSLATE_BRICKS.defaultBlockState(), brickPersonalPreset, false)).isFalse();
+        assertThat(GroundScanner.isMatchPreset(Blocks.GRASS_BLOCK.defaultBlockState(), brickPersonalPreset, false)).isTrue();
+        assertThat(GroundScanner.isMatchPreset(Blocks.STONE.defaultBlockState(), brickPersonalPreset, false)).isTrue();
+
+        TestWorld world = new TestWorld();
+        BlockPos castleFloor = new BlockPos(12, 64, 12);
+        BlockPos grassPatch = new BlockPos(13, 64, 12);
+        world.setBlockState(castleFloor, Blocks.DEEPSLATE_BRICKS.defaultBlockState());
+        world.setBlockState(grassPatch, Blocks.GRASS_BLOCK.defaultBlockState());
+
+        assertThat(GroundScanner.scanColumn(world, 12, 12, 64, brickPersonalPreset, false).isValid()).isFalse();
+        assertThat(GroundScanner.scanColumn(world, 13, 12, 64, brickPersonalPreset, false).isValid()).isTrue();
     }
 }

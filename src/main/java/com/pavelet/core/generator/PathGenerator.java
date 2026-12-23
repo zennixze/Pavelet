@@ -60,6 +60,21 @@ public final class PathGenerator {
             Identifier boundToolId,
             Map<Item, Integer> escrowCredits
     ) {
+        return planSplinePath(world, container, playerId, waypoints, preset, radius, isCreative, boundToolId, escrowCredits, true);
+    }
+
+    public static PathPlanResult planSplinePath(
+            LevelAccessor world,
+            Container container,
+            UUID playerId,
+            List<BlockPos> waypoints,
+            PathPreset preset,
+            int radius,
+            boolean isCreative,
+            Identifier boundToolId,
+            Map<Item, Integer> escrowCredits,
+            boolean allowPaletteBlockMatch
+    ) {
         if (world == null || waypoints == null || waypoints.size() < 2 || preset == null || playerId == null) {
             return PathPlanResult.failure("Invalid path parameters or insufficient waypoints");
         }
@@ -96,7 +111,7 @@ public final class PathGenerator {
             ColumnJitterResult jitter = evaluateColumnJitter(col, colData.distance(), effectiveRadius, preset);
             if (jitter.shouldSkip()) continue;
 
-            ScanResult scan = GroundScanner.scanColumn(world, col.x(), col.z(), colData.referenceY(), preset);
+            ScanResult scan = GroundScanner.scanColumn(world, col.x(), col.z(), colData.referenceY(), preset, allowPaletteBlockMatch);
             if (!scan.isValid() || (scan.isSteepSlope() && !preset.terraformSteepSections())) continue;
 
             BlockPos groundPos = scan.targetGroundPos();
@@ -140,7 +155,7 @@ public final class PathGenerator {
                 ? PathBuildTask.BuildMode.INSTANT : PathBuildTask.BuildMode.PROXIMITY;
         ResourceKey<Level> dimension = (world instanceof Level lvl) ? lvl.dimension() : null;
         return PathPlanResult.success(new PathBuildTask(
-                playerId, plannedPositions, targetStates, foliageMap, isCreative, mode, dimension, preset, boundToolId));
+                playerId, plannedPositions, targetStates, foliageMap, isCreative, mode, dimension, preset, boundToolId, allowPaletteBlockMatch));
     }
 
     /**
@@ -169,6 +184,17 @@ public final class PathGenerator {
             int radius,
             boolean protectCoreZone
     ) {
+        return computePlannedBlockStates(world, waypoints, preset, radius, protectCoreZone, true);
+    }
+
+    public static Map<BlockPos, BlockState> computePlannedBlockStates(
+            LevelAccessor world,
+            List<BlockPos> waypoints,
+            PathPreset preset,
+            int radius,
+            boolean protectCoreZone,
+            boolean allowPaletteBlockMatch
+    ) {
         if (world == null || waypoints == null || waypoints.size() < 2 || preset == null || radius < 1) {
             return Collections.emptyMap();
         }
@@ -182,7 +208,7 @@ public final class PathGenerator {
             ColumnJitterResult jitter = evaluateColumnJitter(col, colData.distance(), radius, preset);
             if (jitter.shouldSkip()) continue;
 
-            ScanResult scan = GroundScanner.scanColumn(world, col.x(), col.z(), colData.referenceY(), preset);
+            ScanResult scan = GroundScanner.scanColumn(world, col.x(), col.z(), colData.referenceY(), preset, allowPaletteBlockMatch);
             if (!scan.isValid() || (scan.isSteepSlope() && !preset.terraformSteepSections())) continue;
 
             BlockPos groundPos = scan.targetGroundPos();
@@ -275,11 +301,23 @@ public final class PathGenerator {
             int radius,
             Map<Item, Integer> escrowCredits
     ) {
+        return planSplinePath(world, player, waypoints, preset, radius, escrowCredits, true);
+    }
+
+    public static PathPlanResult planSplinePath(
+            ServerLevel world,
+            ServerPlayer player,
+            List<BlockPos> waypoints,
+            PathPreset preset,
+            int radius,
+            Map<Item, Integer> escrowCredits,
+            boolean allowPaletteBlockMatch
+    ) {
         if (player == null) return PathPlanResult.failure("Player cannot be null");
         boolean isCreative = player.isCreative() || player.getAbilities().instabuild;
         PlayerPaveletData data = ServerInteractionHandler.getPlayerData(player);
         Identifier boundToolId = data != null ? data.boundTool() : PlayerPaveletData.getDefaultBoundTool();
-        return planSplinePath(world, player.getInventory(), player.getUUID(), waypoints, preset, radius, isCreative, boundToolId, escrowCredits);
+        return planSplinePath(world, player.getInventory(), player.getUUID(), waypoints, preset, radius, isCreative, boundToolId, escrowCredits, allowPaletteBlockMatch);
     }
 
     public record ColumnJitterResult(double normalizedDistance, boolean shouldSkip) {

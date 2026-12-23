@@ -4,6 +4,7 @@ import com.pavelet.client.hud.PaveletContextualHud;
 import com.pavelet.client.hud.PaveletHudOverlay;
 import com.pavelet.client.input.PaveletKeyBindings;
 import com.pavelet.client.interaction.ClientInteractionHandler;
+import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.render.PaveletWorldRenderer;
 import com.pavelet.client.session.ClientActiveBuildState;
@@ -60,7 +61,7 @@ public class PaveletClientMod implements ClientModInitializer {
         ServerboundPlayChannelEvents.UNREGISTER.register((handler, sender, client, channels) ->
                 client.execute(PaveletClientMod::handleChannelCapabilityChange));
 
-        // Detect client-side dimension changes (covers Blueprint Mode on vanilla servers & co-op viewers)
+        // Detect client-side dimension changes and gamemode/Visual Blueprint transitions
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level == null) {
                 lastClientDimension = null;
@@ -75,11 +76,29 @@ public class PaveletClientMod implements ClientModInitializer {
                 PaveletContextualHud.reset();
             }
             lastClientDimension = currentDim;
+
+            // If player leaves Visual Blueprint mode (e.g. Survival -> Creative) while on a remote server,
+            // unlock any local stencil and reconcile disallowed local personal presets immediately so
+            // holograms and server auto-build never desync.
+            if (client.player != null && !client.isLocalServer() && PaveletServerState.isServerAuthoritative()) {
+                boolean visualOnly = PaveletServerState.isVisualBlueprintOnly(client.player);
+                if (!visualOnly && PaveletServerState.isStencilLocked()) {
+                    PaveletServerState.setStencilLocked(false);
+                    ClientWaypointSession.getInstance().forceInvalidateCache();
+                }
+                if (!PaveletServerState.canUsePersonalPresets(client)) {
+                    var currentData = ClientInteractionHandler.getPlayerData(client.player);
+                    if (currentData != null && PathPresetManager.isPersonalLocalPreset(currentData.activePreset())) {
+                        ClientPresetSyncHelper.reconcileActivePresetAfterServerSync(client);
+                    }
+                }
+            }
         });
 
         // Track server capability state and clean up waypoint session on join / disconnect
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             lastClientDimension = null;
+            ClientPresetSyncHelper.resetSyncState();
             PaveletServerState.clearSyncedServerConfig();
             PaveletServerState.refreshServerCapability();
             PaveletServerState.setStencilLocked(false);
@@ -92,6 +111,7 @@ public class PaveletClientMod implements ClientModInitializer {
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             lastClientDimension = null;
+            ClientPresetSyncHelper.resetSyncState();
             PaveletServerState.clearSyncedServerConfig();
             PaveletServerState.setMode(PaveletServerState.Mode.FULL_SERVER);
             PaveletServerState.setStencilLocked(false);
@@ -112,6 +132,7 @@ public class PaveletClientMod implements ClientModInitializer {
         PaveletServerState.refreshServerCapability();
         PaveletServerState.Mode newMode = PaveletServerState.getCurrentMode();
         if (previousMode != newMode) {
+            ClientPresetSyncHelper.resetSyncState();
             PaveletServerState.setStencilLocked(false);
             ClientWaypointSession.getInstance().clear();
             ClientActiveBuildState.getInstance().clear();
@@ -150,9 +171,12 @@ public class PaveletClientMod implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SyncPresetsPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
                 LOGGER.info("[Pavelet] Received {} synced presets from server", payload.presets().size());
-                PathPresetManager.replaceAllPresets(payload.presets());
+                if (!context.client().isLocalServer()) {
+                    PathPresetManager.mergeServerAndLocalPresets(payload.presets());
+                }
                 ClientWaypointSession.getInstance().invalidateCache();
                 ClientActiveBuildState.getInstance().invalidateCache();
+                ClientPresetSyncHelper.reconcileActivePresetAfterServerSync(context.client());
             });
         });
 
@@ -164,12 +188,15 @@ public class PaveletClientMod implements ClientModInitializer {
                 }
                 ClientWaypointSession.getInstance().invalidateCache();
                 ClientActiveBuildState.getInstance().invalidateCache();
+                ClientPresetSyncHelper.reconcileActivePresetAfterServerSync(context.client());
             });
         });
 
         ClientPlayNetworking.registerGlobalReceiver(SyncPlayerDataPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
-                ClientInteractionHandler.setPlayerData(context.client().player, payload.toData());
+                var merged = ClientPresetSyncHelper.mergeIncomingServerPlayerData(context.client(), payload.toData());
+                ClientInteractionHandler.setPlayerData(context.client().player, merged);
+                ClientPresetSyncHelper.reconcileActivePresetAfterServerSync(context.client());
             });
         });
 

@@ -1,6 +1,7 @@
 package com.pavelet.client.gui;
 
 import com.pavelet.client.interaction.ClientInteractionHandler;
+import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.client.session.ClientActiveBuildState;
 import com.pavelet.client.session.ClientWaypointSession;
@@ -10,7 +11,6 @@ import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.network.c2s.AdjustRadiusPayload;
 import com.pavelet.network.c2s.BindToolPayload;
-import com.pavelet.network.c2s.SelectPresetPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -101,8 +101,7 @@ public final class PaveletScreenSaveHelper {
     }
 
     /**
-     * Applies all Gameplay tab fields to config. On remote servers, only the player's defaultRadius
-     * preference is applied; all server-governed rule fields are left untouched.
+     * Applies Gameplay tab fields to config (14-arg overload preserved for backwards compatibility).
      */
     public static void applyGameplayConfig(
             PaveletConfig config,
@@ -123,6 +122,49 @@ public final class PaveletScreenSaveHelper {
         if (config == null) {
             return;
         }
+        applyGameplayConfig(
+                config,
+                remoteServer,
+                defaultRadius,
+                ticksPerBatch,
+                maxSegmentLength,
+                maxTotalPathLength,
+                requireMaterials,
+                consumeDurability,
+                survivalProximityMode,
+                survivalReachDistance,
+                survivalBlocksPerSecond,
+                requireCorrectToolType,
+                protectCoreZone,
+                allowSurvivalAutoBuild,
+                config.allowCustomPlayerPresets
+        );
+    }
+
+    /**
+     * Applies all Gameplay tab fields to config. On remote servers, only the player's defaultRadius
+     * preference is applied; all server-governed rule fields are left untouched.
+     */
+    public static void applyGameplayConfig(
+            PaveletConfig config,
+            boolean remoteServer,
+            int defaultRadius,
+            int ticksPerBatch,
+            int maxSegmentLength,
+            int maxTotalPathLength,
+            boolean requireMaterials,
+            boolean consumeDurability,
+            boolean survivalProximityMode,
+            double survivalReachDistance,
+            int survivalBlocksPerSecond,
+            boolean requireCorrectToolType,
+            boolean protectCoreZone,
+            boolean allowSurvivalAutoBuild,
+            boolean allowCustomPlayerPresets
+    ) {
+        if (config == null) {
+            return;
+        }
         config.defaultRadius = defaultRadius;
         if (!remoteServer) {
             config.ticksPerBatch = ticksPerBatch;
@@ -136,6 +178,7 @@ public final class PaveletScreenSaveHelper {
             config.requireCorrectToolType = requireCorrectToolType;
             config.protectCoreZone = protectCoreZone;
             config.allowSurvivalAutoBuild = allowSurvivalAutoBuild;
+            config.allowCustomPlayerPresets = allowCustomPlayerPresets;
         }
     }
 
@@ -163,21 +206,37 @@ public final class PaveletScreenSaveHelper {
     public static void saveAllSettings(PaveletPresetScreen screen) {
         Minecraft mc = screen.getMinecraftInstance();
         boolean remoteServer = PaveletGameplayTabHelper.isRemoteServerConnection(mc);
+        boolean remoteAuthoritative = screen.isRemoteAuthoritativeServer();
         boolean remotePresetsLocked = screen.isRemoteServerPresetsLocked();
 
-        // 1. Commit in-memory draft and persist dirty/deleted/reset presets (only when not remote-locked)
+        // 1. Commit in-memory draft and persist dirty/deleted/reset presets
         screen.commitCurrentDraftToMemory();
         if (!remotePresetsLocked) {
             for (Identifier deletedId : screen.deletedPresetIds) {
-                PathPresetManager.deletePresetFromConfig(deletedId);
+                if (remoteAuthoritative) {
+                    if (!PathPresetManager.isServerPreset(deletedId)) {
+                        PathPresetManager.deletePersonalPresetFromConfig(deletedId);
+                    }
+                } else {
+                    PathPresetManager.deletePresetFromConfig(deletedId);
+                }
             }
-            for (Identifier resetId : screen.resetPresetIds) {
-                PathPresetManager.resetBuiltinPreset(resetId);
+            if (!remoteAuthoritative) {
+                for (Identifier resetId : screen.resetPresetIds) {
+                    PathPresetManager.resetBuiltinPreset(resetId);
+                }
             }
             for (Identifier dirtyId : screen.dirtyPresetIds) {
                 int idx = screen.findPresetIndex(dirtyId);
                 if (idx >= 0) {
-                    PathPresetManager.savePresetToConfig(screen.presets.get(idx));
+                    PathPreset dirtyPreset = screen.presets.get(idx);
+                    if (remoteAuthoritative) {
+                        if (!PathPresetManager.isServerPreset(dirtyId)) {
+                            PathPresetManager.savePersonalPresetToConfig(dirtyPreset);
+                        }
+                    } else {
+                        PathPresetManager.savePresetToConfig(dirtyPreset);
+                    }
                 }
             }
         }
@@ -191,14 +250,7 @@ public final class PaveletScreenSaveHelper {
                     || !screen.deletedPresetIds.isEmpty();
 
             if (presetChanged) {
-                BlueprintProgressTracker.reset();
-                if (mc != null && mc.player != null) {
-                    var data = ClientInteractionHandler.getPlayerData(mc.player);
-                    ClientInteractionHandler.setPlayerData(mc.player, data.withPreset(selectedPreset.id()));
-                }
-                if (ClientPlayNetworking.canSend(SelectPresetPayload.TYPE)) {
-                    ClientPlayNetworking.send(new SelectPresetPayload(selectedPreset.id()));
-                }
+                ClientPresetSyncHelper.selectAndSyncPreset(mc, selectedPreset.id());
             }
 
             if (screen.activeRadiusEdited || screen.cfgDefaultRadiusEdited) {
@@ -259,7 +311,8 @@ public final class PaveletScreenSaveHelper {
                 screen.cfgSurvivalBlocksPerSecond,
                 screen.cfgRequireCorrectToolType,
                 screen.cfgProtectCoreZone,
-                screen.cfgAllowSurvivalAutoBuild
+                screen.cfgAllowSurvivalAutoBuild,
+                screen.cfgAllowCustomPlayerPresets
         );
 
         config.validate();

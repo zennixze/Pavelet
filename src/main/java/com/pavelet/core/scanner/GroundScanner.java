@@ -39,12 +39,29 @@ public final class GroundScanner {
      * @return ScanResult with ground position, slope steepness, and foliage to clear
      */
     public static ScanResult scanColumn(LevelReader world, int x, int z, int referenceY, PathPreset preset) {
+        return scanColumn(world, x, z, referenceY, preset, true);
+    }
+
+    /**
+     * Scans a vertical column at (x, z) starting relative to referenceY/heightmap downwards up to 32 blocks.
+     *
+     * @param allowPaletteBlockMatch if false, disables matching arbitrary palette blocks outside {@code replaceableTag}
+     *                               (enforced for remote personal presets to protect non-terrain player structures)
+     */
+    public static ScanResult scanColumn(
+            LevelReader world,
+            int x,
+            int z,
+            int referenceY,
+            PathPreset preset,
+            boolean allowPaletteBlockMatch
+    ) {
         if (world == null) {
             return ScanResult.rejected();
         }
 
         int maxValidY = world.getMaxY() - 1;
-        int ceilingY = findOverheadCeilingY(world, x, z, referenceY, 24, preset);
+        int ceilingY = findOverheadCeilingY(world, x, z, referenceY, 24, preset, allowPaletteBlockMatch);
         int startY;
         if (ceilingY > referenceY) {
             startY = Math.min(ceilingY - 1, Math.min(maxValidY, referenceY + 4));
@@ -62,7 +79,7 @@ public final class GroundScanner {
             BlockPos pos = new BlockPos(x, y, z);
             BlockState state = world.getBlockState(pos);
 
-            if (isMatchPreset(state, preset)) {
+            if (isMatchPreset(state, preset, allowPaletteBlockMatch)) {
                 int deltaY = Math.abs(y - referenceY);
                 boolean isSteepSlope = deltaY >= 2;
                 List<BlockPos> foliage = FoliageClearer.collectFoliageToClear(world, pos);
@@ -84,6 +101,18 @@ public final class GroundScanner {
      * Finds the lowest solid ceiling directly above referenceY within search limit, or -1 if open sky.
      */
     public static int findOverheadCeilingY(LevelReader world, int x, int z, int referenceY, int maxCheckDistance, PathPreset preset) {
+        return findOverheadCeilingY(world, x, z, referenceY, maxCheckDistance, preset, true);
+    }
+
+    public static int findOverheadCeilingY(
+            LevelReader world,
+            int x,
+            int z,
+            int referenceY,
+            int maxCheckDistance,
+            PathPreset preset,
+            boolean allowPaletteBlockMatch
+    ) {
         int maxCheckY = Math.min(world.getMaxY() - 1, referenceY + maxCheckDistance);
         boolean sawClearance = false;
 
@@ -94,7 +123,7 @@ public final class GroundScanner {
             if (isDescendable(state)) {
                 sawClearance = true;
             } else if (sawClearance) {
-                if (isMatchPreset(state, preset)) {
+                if (isMatchPreset(state, preset, allowPaletteBlockMatch)) {
                     BlockState above = world.getBlockState(pos.above());
                     if (isDescendable(above) && (y - referenceY) <= 3) {
                         return -1;
@@ -110,13 +139,22 @@ public final class GroundScanner {
      * Determines whether a block state matches the path preset's replaceable ground criteria.
      */
     public static boolean isMatchPreset(BlockState state, PathPreset preset) {
+        return isMatchPreset(state, preset, true);
+    }
+
+    /**
+     * Determines whether a block state matches the path preset's replaceable ground criteria.
+     * When {@code allowPaletteBlockMatch} is {@code false}, blocks only match through {@code replaceableTag}
+     * (never via {@link PathPreset#containsBlock(BlockState)}).
+     */
+    public static boolean isMatchPreset(BlockState state, PathPreset preset, boolean allowPaletteBlockMatch) {
         if (state == null || state.isAir()) {
             return false;
         }
         if (preset == null) {
             return isNaturalGround(state);
         }
-        if (preset.containsBlock(state)) {
+        if (allowPaletteBlockMatch && preset.containsBlock(state)) {
             return !isOre(state) && !isProtectedStructure(state);
         }
 
@@ -188,7 +226,7 @@ public final class GroundScanner {
                 || state.is(Blocks.BREWING_STAND) || state.is(Blocks.BEACON)
                 || state.is(Blocks.BEDROCK) || state.is(Blocks.BARRIER)
                 || state.is(Blocks.OBSIDIAN) || state.is(Blocks.CRYING_OBSIDIAN)
-                || state.is(Blocks.SPAWNER)) {
+                || state.is(Blocks.SPAWNER) || state.is(Blocks.FARMLAND)) {
             return true;
         }
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
@@ -201,8 +239,6 @@ public final class GroundScanner {
     public static boolean isTerracottaOrSandstone(BlockState state) {
         return state.is(BlockTags.TERRACOTTA) || state.is(Blocks.TERRACOTTA)
                 || state.is(Blocks.SANDSTONE) || state.is(Blocks.RED_SANDSTONE)
-                || state.is(Blocks.SMOOTH_SANDSTONE) || state.is(Blocks.SMOOTH_RED_SANDSTONE)
-                || state.is(Blocks.CUT_SANDSTONE) || state.is(Blocks.CUT_RED_SANDSTONE)
                 || state.is(Blocks.CALCITE) || state.is(Blocks.DRIPSTONE_BLOCK);
     }
 
@@ -217,7 +253,7 @@ public final class GroundScanner {
                 || state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL)
                 || state.is(Blocks.BASALT) || state.is(Blocks.SMOOTH_BASALT)
                 || state.is(Blocks.BLACKSTONE) || state.is(Blocks.MAGMA_BLOCK)
-                || state.is(Blocks.GLOWSTONE) || state.is(Blocks.END_STONE);
+                || state.is(Blocks.END_STONE);
     }
 
     public static boolean isDeepDarkOrLush(BlockState state) {
@@ -243,7 +279,7 @@ public final class GroundScanner {
         return state.is(BlockTags.DIRT) || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK)
                 || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ROOTED_DIRT)
                 || state.is(Blocks.PODZOL) || state.is(Blocks.DIRT_PATH)
-                || state.is(Blocks.FARMLAND) || state.is(Blocks.MUD)
+                || state.is(Blocks.MUD)
                 || state.is(Blocks.MUDDY_MANGROVE_ROOTS) || state.is(Blocks.MOSS_BLOCK)
                 || state.is(Blocks.MYCELIUM);
     }
@@ -259,9 +295,9 @@ public final class GroundScanner {
 
     public static boolean isStone(BlockState state) {
         return state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(Blocks.STONE)
-                || state.is(Blocks.COBBLESTONE) || state.is(Blocks.DEEPSLATE)
-                || state.is(Blocks.COBBLED_DEEPSLATE) || state.is(Blocks.ANDESITE)
-                || state.is(Blocks.DIORITE) || state.is(Blocks.GRANITE) || state.is(Blocks.TUFF);
+                || state.is(Blocks.DEEPSLATE)
+                || state.is(Blocks.ANDESITE) || state.is(Blocks.DIORITE)
+                || state.is(Blocks.GRANITE) || state.is(Blocks.TUFF);
     }
 
     /**

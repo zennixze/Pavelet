@@ -86,6 +86,7 @@ public class PaveletPresetScreen extends Screen {
     boolean cfgRequireCorrectToolType;
     boolean cfgProtectCoreZone;
     boolean cfgAllowSurvivalAutoBuild;
+    boolean cfgAllowCustomPlayerPresets;
 
     public PaveletPresetScreen(Screen parent) {
         super(Component.literal("Pavelet Configuration"));
@@ -102,9 +103,37 @@ public class PaveletPresetScreen extends Screen {
         return this.minecraft;
     }
 
-    boolean isRemoteServerPresetsLocked() {
+    boolean isRemoteAuthoritativeServer() {
         Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
         return PaveletGameplayTabHelper.isRemoteServerConnection(mc) && PaveletServerState.isServerAuthoritative();
+    }
+
+    boolean canUsePersonalPresets() {
+        Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
+        return !isRemoteAuthoritativeServer() || PaveletServerState.canUsePersonalPresets(mc);
+    }
+
+    /**
+     * Returns true when the entire Path Presets tab is read-only (remote authoritative server
+     * with custom player presets disabled and not in Visual Blueprint mode).
+     */
+    boolean isRemoteServerPresetsLocked() {
+        return isRemoteAuthoritativeServer() && !canUsePersonalPresets();
+    }
+
+    /**
+     * Returns true when the currently selected preset cannot be edited (either the whole tab is locked,
+     * or the selected preset is owned by the remote server).
+     */
+    boolean isSelectedPresetReadOnly() {
+        if (isRemoteServerPresetsLocked()) {
+            return true;
+        }
+        if (isRemoteAuthoritativeServer() && !presets.isEmpty() && selectedIndex >= 0 && selectedIndex < presets.size()) {
+            PathPreset current = presets.get(selectedIndex);
+            return current != null && PathPresetManager.isServerPreset(current.id());
+        }
+        return false;
     }
 
     <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidgetHelper(T widget) {
@@ -153,10 +182,11 @@ public class PaveletPresetScreen extends Screen {
         this.cfgRequireCorrectToolType = ruleSource.requireCorrectToolType;
         this.cfgProtectCoreZone = ruleSource.protectCoreZone;
         this.cfgAllowSurvivalAutoBuild = ruleSource.allowSurvivalAutoBuild;
+        this.cfgAllowCustomPlayerPresets = ruleSource.allowCustomPlayerPresets;
     }
 
     void refreshPresetList() {
-        this.presets = new ArrayList<>(PathPresetManager.getAllPresets());
+        this.presets = new ArrayList<>(PathPresetManager.getAvailablePresets(canUsePersonalPresets()));
         this.presets.sort(Comparator.comparing(p -> p.id().toString()));
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.player != null) {
@@ -217,7 +247,7 @@ public class PaveletPresetScreen extends Screen {
      * Commits current Tab 0 editor widgets into the in-memory draft list without touching disk.
      */
     void commitCurrentDraftToMemory() {
-        if (isRemoteServerPresetsLocked() || presets.isEmpty() || selectedIndex < 0 || selectedIndex >= presets.size()) {
+        if (isSelectedPresetReadOnly() || presets.isEmpty() || selectedIndex < 0 || selectedIndex >= presets.size()) {
             return;
         }
         if (!activePresetEdited) {

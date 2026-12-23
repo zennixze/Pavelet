@@ -63,6 +63,7 @@ public class PaveletConfig {
     public boolean requireCorrectToolType = true;
     public boolean protectCoreZone = true;
     public boolean allowSurvivalAutoBuild = true;
+    public boolean allowCustomPlayerPresets = true;
 
     /**
      * Resolves the config file path safely across runtime and test environments.

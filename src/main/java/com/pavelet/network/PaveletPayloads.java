@@ -3,6 +3,7 @@ package com.pavelet.network;
 import com.pavelet.network.c2s.AdjustRadiusPayload;
 import com.pavelet.network.c2s.BindToolPayload;
 import com.pavelet.network.c2s.SelectPresetPayload;
+import com.pavelet.network.c2s.SyncCustomPresetPayload;
 import com.pavelet.network.c2s.ToggleModePayload;
 import com.pavelet.network.c2s.WaypointActionPayload;
 import com.pavelet.network.s2c.BuildProgressPayload;
@@ -28,6 +29,7 @@ public final class PaveletPayloads {
     public static final CustomPacketPayload.Type<AdjustRadiusPayload> ADJUST_RADIUS_TYPE = AdjustRadiusPayload.TYPE;
     public static final CustomPacketPayload.Type<BindToolPayload> BIND_TOOL_TYPE = BindToolPayload.TYPE;
     public static final CustomPacketPayload.Type<WaypointActionPayload> WAYPOINT_ACTION_TYPE = WaypointActionPayload.TYPE;
+    public static final CustomPacketPayload.Type<SyncCustomPresetPayload> SYNC_CUSTOM_PRESET_TYPE = SyncCustomPresetPayload.TYPE;
 
     // S2C Payload Types
     public static final CustomPacketPayload.Type<SyncPresetsPayload> SYNC_PRESETS_TYPE = SyncPresetsPayload.TYPE;
@@ -47,6 +49,7 @@ public final class PaveletPayloads {
         PayloadTypeRegistry.serverboundPlay().register(AdjustRadiusPayload.TYPE, AdjustRadiusPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(BindToolPayload.TYPE, BindToolPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(WaypointActionPayload.TYPE, WaypointActionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SyncCustomPresetPayload.TYPE, SyncCustomPresetPayload.STREAM_CODEC);
     }
 
     /**

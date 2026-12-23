@@ -1,5 +1,9 @@
 package com.pavelet.network;
 
+import com.pavelet.data.preset.PaletteEntry;
+import com.pavelet.data.preset.PathPreset;
+import com.pavelet.data.preset.PlacementZone;
+import com.pavelet.network.c2s.SyncCustomPresetPayload;
 import com.pavelet.network.s2c.BuildProgressPayload;
 import com.pavelet.network.s2c.SyncActiveBuildPayload;
 import com.pavelet.network.s2c.SyncCoopWaypointsPayload;
@@ -69,7 +73,7 @@ class PaveletNewPayloadsTest {
     }
 
     @Test
-    @DisplayName("SyncServerConfigPayload roundtrips all 10 server rules and overlays onto local config")
+    @DisplayName("SyncServerConfigPayload roundtrips all 12 server rules and overlays onto local config")
     void testSyncServerConfigPayloadCodecAndEffectiveConfig() {
         com.pavelet.config.PaveletConfig serverCfg = new com.pavelet.config.PaveletConfig();
         serverCfg.defaultRadius = 4;
@@ -84,6 +88,7 @@ class PaveletNewPayloadsTest {
         serverCfg.requireCorrectToolType = false;
         serverCfg.protectCoreZone = false;
         serverCfg.allowSurvivalAutoBuild = false;
+        serverCfg.allowCustomPlayerPresets = false;
 
         var original = com.pavelet.network.s2c.SyncServerConfigPayload.fromConfig(serverCfg);
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
@@ -93,6 +98,8 @@ class PaveletNewPayloadsTest {
 
         assertEquals(original, decoded);
         assertEquals(com.pavelet.network.s2c.SyncServerConfigPayload.TYPE, decoded.type());
+        assertFalse(decoded.allowCustomPlayerPresets());
+        assertFalse(decoded.playerCanUseCustomPresets());
 
         com.pavelet.config.PaveletConfig localCfg = new com.pavelet.config.PaveletConfig();
         localCfg.showWaypointPreview = false; // Client visual settings must be preserved
@@ -116,6 +123,38 @@ class PaveletNewPayloadsTest {
         assertFalse(effective.requireCorrectToolType);
         assertFalse(effective.protectCoreZone);
         assertFalse(effective.allowSurvivalAutoBuild);
+        assertFalse(effective.allowCustomPlayerPresets);
+    }
+
+    @Test
+    @DisplayName("SyncCustomPresetPayload roundtrips a personal PathPreset accurately")
+    void testSyncCustomPresetPayloadCodec() {
+        PathPreset preset = new PathPreset(
+                Identifier.fromNamespaceAndPath("pavelet", "my_custom_road"),
+                1,
+                "My Custom Road",
+                "preset.pavelet.my_custom_road",
+                98765L,
+                4,
+                0.18,
+                0.45,
+                "#pavelet:natural_terrains",
+                Identifier.fromNamespaceAndPath("minecraft", "dirt"),
+                true,
+                false,
+                List.of(
+                        new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "dirt_path"), 65.0, PlacementZone.CORE),
+                        new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "stone_bricks"), 35.0, PlacementZone.EDGE)
+                )
+        );
+        SyncCustomPresetPayload original = new SyncCustomPresetPayload(preset);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+
+        SyncCustomPresetPayload.STREAM_CODEC.encode(buf, original);
+        SyncCustomPresetPayload decoded = SyncCustomPresetPayload.STREAM_CODEC.decode(buf);
+
+        assertEquals(SyncCustomPresetPayload.TYPE, decoded.type());
+        assertEquals(preset, decoded.preset());
     }
 
     @Test

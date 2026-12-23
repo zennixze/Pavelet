@@ -183,7 +183,7 @@ public final class PaveletWorldRenderer {
             // 3. Multi-Waypoint Spline Path, Dual Boundary Rails, & Full Road Block Holograms
             if (totalWp >= 2) {
                 List<Point3d> samples = session.getOrComputeRenderSamples(SPLINE_STEP);
-                PathPreset activePresetObj = PathPresetManager.getPreset(data.activePreset());
+                PathPreset activePresetObj = PathPresetManager.getClientPreset(data.activePreset());
 
                 double sufficientRatio = 1.0;
                 if (!player.isCreative() && !player.getAbilities().instabuild) {
@@ -274,7 +274,7 @@ public final class PaveletWorldRenderer {
         if (!activeBuild.isActive()) {
             return;
         }
-        PathPreset activePreset = PathPresetManager.getPreset(activeBuild.getPresetId());
+        PathPreset activePreset = PathPresetManager.getClientPreset(activeBuild.getPresetId());
         if (activePreset == null) {
             return;
         }

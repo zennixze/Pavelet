@@ -28,12 +28,15 @@
   "pavelet.hud.blueprint_completed": "§7[§6Pavelet Blueprint§7] §a✔ Blueprint Completed! §7(%d blocks)",
   "pavelet.hud.blueprint_target": "§7[§6Pavelet Blueprint§7] Target: §b%s §7(Zone: %s)",
   "pavelet.hud.survival_autobuild_disabled": "§7[§6Pavelet§7] §eSurvival auto-build is disabled on this server. Use Shift+RMB to lock visual Blueprint stencil.",
+  "pavelet.hud.personal_preset_disabled": "§c[Pavelet] Custom personal presets are disabled on this server.",
+  "pavelet.hud.personal_preset_unavailable": "§c[Pavelet] Active personal preset is unavailable or disabled on this server. Reverted to default preset.",
 
   "preset.pavelet.rustic_dirt_path": "Rustic Dirt Path",
   "preset.pavelet.stone_cobble_road": "Stone Cobble Road",
   "preset.pavelet.gravel_trail": "Gravel Trail",
   "preset.pavelet.desert_sandstone_path": "Desert Sandstone Path",
 
+  "tag.block.pavelet.natural_terrains": "Natural Terrains",
   "tag.block.pavelet.whitelisted_soils": "Whitelisted Soils",
   "tag.block.pavelet.replaceable_foliage": "Replaceable Foliage",
 
@@ -87,6 +90,8 @@
   "pavelet.config.protectCoreZone.desc": "Prevent edge jitter from eating into the center core spine of paths.",
   "pavelet.config.allowSurvivalAutoBuild": "Survival Auto-Build",
   "pavelet.config.allowSurvivalAutoBuild.desc": "Allow Survival players to auto-place paths on this server. Turn OFF to keep preset sync and co-op previews while forcing manual Blueprint guidance in Survival.",
+  "pavelet.config.allowCustomPlayerPresets": "Custom Player Presets",
+  "pavelet.config.allowCustomPlayerPresets.desc": "Allow players to create and use personal presets from their client on this server (validated against safe blocks and terrain tags).",
   "pavelet.config.category.presets": "Path Presets",
   "pavelet.config.category.presets.tooltip": "Manage, customize, and edit path preset palettes in-game",
   "pavelet.config.category.materials": "Materials"

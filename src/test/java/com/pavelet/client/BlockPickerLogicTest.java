@@ -171,10 +171,34 @@ class BlockPickerLogicTest {
         assertThat(uniqueCopy).isNotEqualTo(existing.id());
         assertThat(uniqueCopy.getPath()).startsWith("rustic_dirt_path_");
 
+        // 5-step Ground cycle (no duplicate Soils / c:soils) + legacy #c:soils advancement
         assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.cycleReplaceableTag("#pavelet:natural_terrains"))
                 .isEqualTo("#pavelet:whitelisted_soils");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.cycleReplaceableTag("#pavelet:whitelisted_soils"))
+                .isEqualTo("#c:stones");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.cycleReplaceableTag("#c:soils"))
+                .isEqualTo("#c:stones");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.cycleReplaceableTag("#c:stones"))
+                .isEqualTo("#c:sands");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.cycleReplaceableTag("#c:sands"))
+                .isEqualTo("#c:gravels");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.cycleReplaceableTag("#c:gravels"))
+                .isEqualTo("#pavelet:natural_terrains");
+
         assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.formatTagShortLabel("#pavelet:natural_terrains"))
                 .isEqualTo("Natural");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.formatTagShortLabel("#pavelet:whitelisted_soils"))
+                .isEqualTo("Soils");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.formatTagShortLabel("#c:soils"))
+                .isEqualTo("Soils");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.formatTagShortLabel("#c:stones"))
+                .isEqualTo("Stones");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.formatTagShortLabel("#c:sands"))
+                .isEqualTo("Sands");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.formatTagShortLabel("#c:gravels"))
+                .isEqualTo("Gravels");
+        assertThat(com.pavelet.client.gui.PaveletPresetEditorTabHelper.formatGroundTooltip("#c:stones").getString())
+                .contains("Natural uncut stones");
 
         // Bound tool validation rejects air and nonexistent items, accepts valid items
         assertThat(com.pavelet.client.gui.PaveletScreenSaveHelper.resolveValidBoundTool("minecraft:air")).isNull();

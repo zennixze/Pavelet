@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.2+26.2] - 2026-12-24
+
+Multiplayer personal presets, stricter terrain tag safety, and a clearer in-game preset ground selector.
+
+> **Compatibility Note:** Both clients and servers should update to `1.0.0-beta.2+26.2` together due to updated server config sync and custom preset network payloads.
+
+### Added
+- **Multiplayer Personal Player Presets**: Players on Pavelet servers can now create, copy, edit, and delete their own local personal presets (`config/pavelet/presets/`) while server presets remain read-only. Server-side validation strictly checks allowed blocks, whitelisted terrain tags, bounds, and enforces strict terrain-only scanning so personal presets cannot overwrite non-terrain player structures.
+- **Server Control & Permissions for Personal Presets**: Added `allowCustomPlayerPresets` (`config/pavelet.json`, default `true`, synced read-only in the Gameplay tab) and optional Fabric Permissions API node `pavelet.custom_preset` (default open to all players). Visual Blueprint Mode (`allowSurvivalAutoBuild = false` in Survival) always preserves personal preset editing for local hologram guidance.
+
+### Changed
+- **Safer Natural Terrain Block Tags**: Removed crafted/building blocks (`stone_bricks`, `mossy_stone_bricks`, `cracked_stone_bricks`, `smooth_stone`, `cobblestone`, `mossy_cobblestone`, `cobbled_deepslate`, `smooth_sandstone`, `cut_sandstone`, `smooth_red_sandstone`, `cut_red_sandstone`, `glowstone`) and active `farmland` from terrain replacement tags (`#c:stones`, `#c:soils`, `#pavelet:natural_terrains`) and protected `farmland` unconditionally so paths never erode player stone buildings or crop fields (keeping `#c:stones` aligned with Fabric convention tags).
+- **Clearer Preset Ground Selector**: Renamed the preset editor's `Tag:` button to `Ground:` with 5 non-redundant, player-friendly options (`Natural`, `Soils`, `Stones`, `Sands`, `Gravels`) and descriptive tooltips while keeping `#c:soils` backwards-compatible for existing preset JSON files.
+
 ## [1.0.0-beta.1+26.2] - 2026-12-23
 
 Initial public beta release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=0.19.3`, Fabric API, Java 25+).
@@ -22,5 +36,6 @@ Initial public beta release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=
 - **Native 4-Tab In-Game GUI & Block Picker**: Mod Menu configuration screen (`Path Presets`, `Visual & Controls`, `Gameplay & Server Defaults`, `Materials`) with in-memory drafts (`Save & Apply` / `Cancel`), 4 built-in presets, a searchable 36-slot visual Block Picker, and remote-server read-only locks.
 - **Server Administration, Permissions & Localization**: `config/pavelet.json`, `/pavelet reload`, optional Fabric Permissions API (`pavelet.use`, `pavelet.waypoint.use`, `pavelet.admin`), `PaveletBlockEditCallback` API for land-claim mods, and English (`en_us`) + Indonesian (`id_id`) translations.
 
-[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.1+26.2...HEAD
+[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.2+26.2...HEAD
+[1.0.0-beta.2+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.1+26.2...v1.0.0-beta.2+26.2
 [1.0.0-beta.1+26.2]: https://github.com/zennixze/Pavelet/releases/tag/v1.0.0-beta.1+26.2
