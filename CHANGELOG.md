@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Support Links (Ko-fi)**: Added Ko-fi support links in `.github/FUNDING.yml`, `README.md`, Mod Menu (`modmenu.kofi`), and a subtle `♥ Ko-fi` button with native URL confirmation dialog in the Pavelet configuration screen.
+
 ## [1.0.0-beta.2+26.2] - 2026-12-24
 
 Multiplayer personal presets, stricter terrain tag safety, and a clearer in-game preset ground selector.

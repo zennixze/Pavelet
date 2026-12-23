@@ -6,6 +6,7 @@ import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PathPresetManager;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -263,14 +264,19 @@ public final class GuiClientGameTests {
         assertTrue(saved.showContextualHud, "showContextualHud must remain true after Save & Apply");
         assertFalse(saved.showActionBarFeedback, "showActionBarFeedback must persist as false independently");
 
-        // Also test GUI Scale 3 layout rendering cleanly
+        // Also test GUI Scale 3 layout rendering cleanly + Ko-fi link opens native ConfirmLinkScreen safely
         context.runOnClient(client -> {
             client.options.guiScale().set(3);
             client.resizeGui();
         });
         context.waitTick();
         openPaveletConfig(context);
+        assertTrue(isButtonActive(context, "Ko-fi"), "Bottom-right Ko-fi button must render actively at GUI Scale 3");
         captureScreenshot(context, "06_gui_scale3_presets");
+        clickButtonContaining(context, "Ko-fi");
+        context.waitForScreen(ConfirmLinkScreen.class);
+        clickButtonExact(context, "Cancel");
+        context.waitForScreen(PaveletPresetScreen.class);
         clickButtonExact(context, "Cancel");
         context.waitForScreen(TitleScreen.class);
     }
