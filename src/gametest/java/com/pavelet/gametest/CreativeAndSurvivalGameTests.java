@@ -546,7 +546,8 @@ public final class CreativeAndSurvivalGameTests {
                     new ItemStack(Items.STONE_BRICKS, 64),
                     new ItemStack(Items.MOSSY_COBBLESTONE, 64),
                     new ItemStack(Items.ANDESITE, 64),
-                    new ItemStack(Items.GRAVEL, 64)
+                    new ItemStack(Items.GRAVEL, 64),
+                    new ItemStack(Items.COARSE_DIRT, 64)
             )));
             player.getInventory().setItem(9, shulker);
             player.getInventory().setSelectedSlot(0);
@@ -554,7 +555,7 @@ public final class CreativeAndSurvivalGameTests {
         syncPackets(connection);
 
         int initialTotalStoneMaterials = countStoneRoadMaterials(server, connection);
-        assertEquals(320, initialTotalStoneMaterials, "Shulker must hold 5x64 = 320 stone road materials");
+        assertEquals(384, initialTotalStoneMaterials, "Shulker must hold 6x64 = 384 stone road materials");
 
         // Stand near start (x=2) and confirm!
         teleportPlayerAndAim(context, server, connection, 2.5, groundY + 1, 0.5, new BlockPos(4, groundY, 0));
@@ -653,7 +654,8 @@ public final class CreativeAndSurvivalGameTests {
             for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
                 ItemStack st = player.getInventory().getItem(i);
                 if (st.is(Items.COBBLESTONE) || st.is(Items.STONE_BRICKS)
-                        || st.is(Items.MOSSY_COBBLESTONE) || st.is(Items.ANDESITE) || st.is(Items.GRAVEL)) {
+                        || st.is(Items.MOSSY_COBBLESTONE) || st.is(Items.ANDESITE)
+                        || st.is(Items.GRAVEL) || st.is(Items.COARSE_DIRT)) {
                     player.getInventory().setItem(i, ItemStack.EMPTY);
                 }
             }
@@ -678,7 +680,8 @@ public final class CreativeAndSurvivalGameTests {
                     + InventoryValidator.countItem(inv, Items.STONE_BRICKS)
                     + InventoryValidator.countItem(inv, Items.MOSSY_COBBLESTONE)
                     + InventoryValidator.countItem(inv, Items.ANDESITE)
-                    + InventoryValidator.countItem(inv, Items.GRAVEL);
+                    + InventoryValidator.countItem(inv, Items.GRAVEL)
+                    + InventoryValidator.countItem(inv, Items.COARSE_DIRT);
             ServerLevel level = mcServer.overworld();
             int placed = 0;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -800,6 +803,7 @@ public final class CreativeAndSurvivalGameTests {
             player.getInventory().setItem(11, new ItemStack(Items.MOSSY_COBBLESTONE, 64));
             player.getInventory().setItem(12, new ItemStack(Items.ANDESITE, 64));
             player.getInventory().setItem(13, new ItemStack(Items.GRAVEL, 64));
+            player.getInventory().setItem(14, new ItemStack(Items.COARSE_DIRT, 64));
             player.getInventory().setSelectedSlot(0);
         });
         selectHotbarSlot(context, server, connection, 0);
@@ -846,6 +850,7 @@ public final class CreativeAndSurvivalGameTests {
             player.getInventory().setItem(11, new ItemStack(Items.MOSSY_COBBLESTONE, 64));
             player.getInventory().setItem(12, new ItemStack(Items.ANDESITE, 64));
             player.getInventory().setItem(13, new ItemStack(Items.GRAVEL, 64));
+            player.getInventory().setItem(14, new ItemStack(Items.COARSE_DIRT, 64));
             player.getInventory().setSelectedSlot(0);
         });
         selectHotbarSlot(context, server, connection, 0);
@@ -951,6 +956,7 @@ public final class CreativeAndSurvivalGameTests {
             player.getInventory().setItem(11, new ItemStack(Items.MOSSY_COBBLESTONE, 64));
             player.getInventory().setItem(12, new ItemStack(Items.ANDESITE, 64));
             player.getInventory().setItem(13, new ItemStack(Items.GRAVEL, 64));
+            player.getInventory().setItem(14, new ItemStack(Items.COARSE_DIRT, 64));
             player.getInventory().setSelectedSlot(0);
         });
     }
@@ -962,7 +968,8 @@ public final class CreativeAndSurvivalGameTests {
                     + InventoryValidator.countItem(inv, Items.STONE_BRICKS)
                     + InventoryValidator.countItem(inv, Items.MOSSY_COBBLESTONE)
                     + InventoryValidator.countItem(inv, Items.ANDESITE)
-                    + InventoryValidator.countItem(inv, Items.GRAVEL);
+                    + InventoryValidator.countItem(inv, Items.GRAVEL)
+                    + InventoryValidator.countItem(inv, Items.COARSE_DIRT);
         });
     }
 }

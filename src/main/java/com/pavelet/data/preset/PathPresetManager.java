@@ -50,11 +50,10 @@ public class PathPresetManager implements ResourceManagerReloadListener {
             true,
             List.of(
                     new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "dirt_path"), 70.0, PlacementZone.CORE),
-                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "coarse_dirt"), 30.0, PlacementZone.ANY),
-                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "cobblestone"), 25.0, PlacementZone.EDGE),
-                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "stone"), 15.0, PlacementZone.EDGE),
-                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "gravel"), 20.0, PlacementZone.EDGE),
-                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "rooted_dirt"), 15.0, PlacementZone.BORDER)
+                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "coarse_dirt"), 25.0, PlacementZone.ANY),
+                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "gravel"), 18.0, PlacementZone.EDGE),
+                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "cobblestone"), 12.0, PlacementZone.EDGE),
+                    new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "rooted_dirt"), 45.0, PlacementZone.BORDER)
             )
     );
 

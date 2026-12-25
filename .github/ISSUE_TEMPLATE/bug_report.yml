@@ -12,7 +12,7 @@ body:
     id: pavelet-version
     attributes:
       label: Pavelet Version
-      placeholder: e.g. 1.0.0-beta.1+26.2
+      placeholder: e.g. 1.0.0-beta.3+26.2
     validations:
       required: true
 
@@ -31,7 +31,7 @@ body:
       options:
         - Singleplayer
         - Multiplayer (Pavelet Server)
-        - Multiplayer (Vanilla / Non-Pavelet Server — Blueprint Mode)
+        - Multiplayer (Vanilla / Non-Pavelet Server: Blueprint Mode)
         - Dedicated Server
     validations:
       required: true

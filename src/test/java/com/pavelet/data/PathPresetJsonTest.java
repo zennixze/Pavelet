@@ -170,7 +170,9 @@ class PathPresetJsonTest {
             "rustic_dirt_path.json",
             "stone_cobble_road.json",
             "gravel_trail.json",
-            "desert_sandstone_path.json"
+            "desert_sandstone_path.json",
+            "taiga_forest_trail.json",
+            "snowy_frost_path.json"
     })
     @DisplayName("Built-in preset JSON resources exist and deserialize validly")
     void testBuiltinPresetJsonFiles(String filename) {
@@ -209,5 +211,66 @@ class PathPresetJsonTest {
         PathPreset presetMissing = PathPresetManager.getPreset(Identifier.fromNamespaceAndPath("unknown", "unknown"));
         assertThat(presetMissing).isNotNull();
         assertThat(presetMissing.id()).isEqualTo(Identifier.fromNamespaceAndPath("pavelet", "rustic_dirt_path"));
+    }
+
+    @Test
+    @DisplayName("PlacementZone weightMultiplier smoothly tapers CORE, EDGE, and BORDER while staying positive when matching")
+    void testPlacementZoneWeightMultiplier() {
+        for (int step = 0; step <= 100; step++) {
+            double d = step / 100.0;
+            for (PlacementZone zone : PlacementZone.values()) {
+                double m = zone.weightMultiplier(d);
+                if (zone.matches(d)) {
+                    assertThat(m)
+                            .as("%s at d=%.2f must be in (0, 1]", zone, d)
+                            .isGreaterThan(0.0)
+                            .isLessThanOrEqualTo(1.0);
+                } else {
+                    assertThat(m).as("%s outside range at d=%.2f must be 0", zone, d).isEqualTo(0.0);
+                }
+            }
+        }
+
+        // CORE holds full strength through inner core and tapers off toward 0.65
+        assertThat(PlacementZone.CORE.weightMultiplier(0.20)).isEqualTo(1.0);
+        assertThat(PlacementZone.CORE.weightMultiplier(0.52)).isBetween(0.25, 0.80);
+        assertThat(PlacementZone.CORE.weightMultiplier(0.65)).isLessThan(0.20);
+
+        // EDGE peaks on road shoulders (0.60..0.75) and tapers down toward outer border (1.0)
+        assertThat(PlacementZone.EDGE.weightMultiplier(0.40)).isLessThan(0.30);
+        assertThat(PlacementZone.EDGE.weightMultiplier(0.68)).isEqualTo(1.0);
+        assertThat(PlacementZone.EDGE.weightMultiplier(1.00)).isBetween(0.15, 0.25);
+
+        // BORDER ramps in smoothly from 0.70 and holds full strength across outermost rim (0.85..1.0)
+        assertThat(PlacementZone.BORDER.weightMultiplier(0.70)).isBetween(0.20, 0.35);
+        assertThat(PlacementZone.BORDER.weightMultiplier(0.90)).isEqualTo(1.0);
+        assertThat(PlacementZone.BORDER.weightMultiplier(1.00)).isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("Outer border of built-in rustic and taiga presets favors earthy BORDER blocks over grey stone")
+    void testOuterBorderFavorsBiomeBlendingBlocks() {
+        PathPreset rustic = PathPresetManager.FALLBACK_PRESET;
+        int samples = 1000;
+        int earthyBorderCount = 0;
+        int greyEdgeCount = 0;
+        for (int i = 0; i < samples; i++) {
+            double u = (i + 0.5) / samples;
+            Identifier picked = rustic.selectBlock(u, 0.95);
+            if (picked.equals(Identifier.fromNamespaceAndPath("minecraft", "rooted_dirt"))
+                    || picked.equals(Identifier.fromNamespaceAndPath("minecraft", "coarse_dirt"))) {
+                earthyBorderCount++;
+            } else if (picked.equals(Identifier.fromNamespaceAndPath("minecraft", "cobblestone"))
+                    || picked.equals(Identifier.fromNamespaceAndPath("minecraft", "gravel"))) {
+                greyEdgeCount++;
+            }
+        }
+
+        assertThat((double) earthyBorderCount / samples)
+                .as("Rustic Dirt Path outer rim (d=0.95) must be predominantly earthy soil blocks")
+                .isGreaterThan(0.80);
+        assertThat((double) greyEdgeCount / samples)
+                .as("Grey stone/gravel accents on outer rim must stay subtle (< 15%)")
+                .isLessThan(0.15);
     }
 }

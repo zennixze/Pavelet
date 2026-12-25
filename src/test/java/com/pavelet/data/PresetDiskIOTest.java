@@ -68,8 +68,16 @@ class PresetDiskIOTest {
     void testBuiltinDeleteProtectionAndReplaceAllPresets() {
         Identifier builtinId = Identifier.fromNamespaceAndPath("pavelet", "rustic_dirt_path");
         assertThat(com.pavelet.data.preset.PathPresetManager.isBuiltinPreset(builtinId)).isTrue();
+        assertThat(com.pavelet.data.preset.PathPresetManager.isBuiltinPreset(
+                Identifier.fromNamespaceAndPath("pavelet", "taiga_forest_trail"))).isTrue();
+        assertThat(com.pavelet.data.preset.PathPresetManager.isBuiltinPreset(
+                Identifier.fromNamespaceAndPath("pavelet", "snowy_frost_path"))).isTrue();
         assertThat(com.pavelet.data.preset.PathPresetManager.isDeletableCustomPreset(builtinId)).isFalse();
         assertThat(PresetDiskIO.deletePresetFromConfig(builtinId)).isFalse();
+        assertThat(PresetDiskIO.deletePresetFromConfig(
+                Identifier.fromNamespaceAndPath("pavelet", "taiga_forest_trail"))).isFalse();
+        assertThat(PresetDiskIO.deletePresetFromConfig(
+                Identifier.fromNamespaceAndPath("pavelet", "snowy_frost_path"))).isFalse();
 
         List<PathPreset> before = List.copyOf(com.pavelet.data.preset.PathPresetManager.getAllPresets());
         try {

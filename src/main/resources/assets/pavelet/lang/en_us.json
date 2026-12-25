@@ -35,6 +35,8 @@
   "preset.pavelet.stone_cobble_road": "Stone Cobble Road",
   "preset.pavelet.gravel_trail": "Gravel Trail",
   "preset.pavelet.desert_sandstone_path": "Desert Sandstone Path",
+  "preset.pavelet.taiga_forest_trail": "Taiga Forest Trail",
+  "preset.pavelet.snowy_frost_path": "Snowy Frost Path",
 
   "tag.block.pavelet.natural_terrains": "Natural Terrains",
   "tag.block.pavelet.whitelisted_soils": "Whitelisted Soils",

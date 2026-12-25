@@ -336,7 +336,7 @@ public final class PathGenerator {
         double normalizedDist = Math.clamp(distance / effectiveRadius, 0.0, 1.0);
         if (normalizedDist > 0.75 && preset.edgeJitter() > 0.1) {
             double fadeChance = (normalizedDist - 0.75) / 0.25;
-            double ditherNoise = SimplexNoiseHelper.sampleNoise(col.x(), col.z(), preset.seed() + 9999, 0.45);
+            double ditherNoise = SimplexNoiseHelper.sampleUniformNoise(col.x(), col.z(), preset.seed() + 9999, 0.45);
             if (ditherNoise < fadeChance * 0.70) return ColumnJitterResult.SKIP;
         }
 
@@ -344,7 +344,7 @@ public final class PathGenerator {
     }
 
     public static BlockState sampleTargetBlockState(BlockPos pos, PathPreset preset, double normalizedDist) {
-        double noise = SimplexNoiseHelper.sampleNoise(pos.getX(), pos.getZ(), preset.seed(), preset.noiseScale());
+        double noise = SimplexNoiseHelper.sampleUniformNoise(pos.getX(), pos.getZ(), preset.seed(), preset.noiseScale());
         Identifier blockId = preset.selectBlock(noise, normalizedDist);
         if (blockId != null && BuiltInRegistries.BLOCK.containsKey(blockId)) {
             return BuiltInRegistries.BLOCK.getValue(blockId).defaultBlockState();

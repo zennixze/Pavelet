@@ -109,4 +109,62 @@ class SimplexNoiseTest {
         PaletteEntry entry = SimplexNoiseHelper.selectPaletteEntry(0.5, zeroWeightList, PaletteEntry::weight);
         assertThat(entry.name()).isEqualTo("Zero1");
     }
+
+    @Test
+    @DisplayName("sampleUniformNoise is deterministic, strictly in [0.0, 1.0), and monotonic with raw noise")
+    void testSampleUniformNoiseContract() {
+        long seed = 42L;
+        for (int x = -40; x <= 40; x++) {
+            for (int z = -40; z <= 40; z++) {
+                double u1 = SimplexNoiseHelper.sampleUniformNoise(x, z, seed, 0.15);
+                double u2 = SimplexNoiseHelper.sampleUniformNoise(x, z, seed, 0.15);
+                assertThat(u1)
+                        .isGreaterThanOrEqualTo(0.0)
+                        .isLessThan(1.0)
+                        .isEqualTo(u2);
+            }
+        }
+
+        double prev = -1.0;
+        for (int i = -100; i <= 100; i++) {
+            double raw = i * 0.01;
+            double mapped = SimplexNoiseHelper.equalizeRawNoiseToUniform(raw);
+            assertThat(mapped).isGreaterThanOrEqualTo(prev);
+            prev = mapped;
+        }
+
+        // Extreme / non-finite values degrade safely without throwing
+        assertThat(SimplexNoiseHelper.equalizeRawNoiseToUniform(Double.NaN)).isEqualTo(0.5);
+        assertThat(SimplexNoiseHelper.equalizeRawNoiseToUniform(Double.NEGATIVE_INFINITY)).isEqualTo(0.0);
+        assertThat(SimplexNoiseHelper.equalizeRawNoiseToUniform(Double.POSITIVE_INFINITY))
+                .isGreaterThan(0.9999)
+                .isLessThan(1.0);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "42, 0.15",
+            "101, 0.12",
+            "9999, 0.45"
+    })
+    @DisplayName("sampleUniformNoise distributes samples evenly across all deciles including outer tails")
+    void testSampleUniformNoiseDecileBalance(long seed, double scale) {
+        int[] bins = new int[10];
+        int total = 0;
+        for (int x = -100; x < 100; x++) {
+            for (int z = -100; z < 100; z++) {
+                double u = SimplexNoiseHelper.sampleUniformNoise(x, z, seed, scale);
+                int bin = Math.min(9, (int) (u * 10.0));
+                bins[bin]++;
+                total++;
+            }
+        }
+
+        for (int b = 0; b < 10; b++) {
+            double share = (double) bins[b] / total;
+            assertThat(share)
+                    .as("Decile %d share for seed=%d scale=%.2f must be well-balanced (actual=%.4f)", b, seed, scale, share)
+                    .isBetween(0.080, 0.120);
+        }
+    }
 }

@@ -35,6 +35,8 @@
   "preset.pavelet.stone_cobble_road": "Jalan Berbatu",
   "preset.pavelet.gravel_trail": "Jalur Kerikil",
   "preset.pavelet.desert_sandstone_path": "Jalur Batu Pasir Gurun",
+  "preset.pavelet.taiga_forest_trail": "Jalur Hutan Taiga",
+  "preset.pavelet.snowy_frost_path": "Jalur Salju Beku",
 
   "tag.block.pavelet.natural_terrains": "Medan Alami",
   "tag.block.pavelet.whitelisted_soils": "Tanah yang Diizinkan",

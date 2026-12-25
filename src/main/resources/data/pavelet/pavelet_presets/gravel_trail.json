@@ -13,22 +13,27 @@
   "palette": [
     {
       "block": "minecraft:gravel",
-      "weight": 65.0,
+      "weight": 60.0,
+      "zone": "core"
+    },
+    {
+      "block": "minecraft:andesite",
+      "weight": 20.0,
       "zone": "core"
     },
     {
       "block": "minecraft:coarse_dirt",
-      "weight": 35.0,
+      "weight": 30.0,
       "zone": "any"
     },
     {
       "block": "minecraft:cobblestone",
-      "weight": 20.0,
+      "weight": 15.0,
       "zone": "edge"
     },
     {
       "block": "minecraft:rooted_dirt",
-      "weight": 25.0,
+      "weight": 40.0,
       "zone": "border"
     }
   ]

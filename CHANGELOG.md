@@ -6,8 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.3+26.2] - 2026-12-25
+
+Smoother biome blending across all built-in presets, two new biome presets (Taiga and Snowy), snow block protection, and Ko-fi support links.
+
 ### Added
-- **Support Links (Ko-fi)**: Added Ko-fi support links in `.github/FUNDING.yml`, `README.md`, Mod Menu (`modmenu.kofi`), and a subtle `♥ Ko-fi` button with native URL confirmation dialog in the Pavelet configuration screen.
+- **Taiga & Snowy Built-In Presets**: Added `Taiga Forest Trail` (`pavelet:taiga_forest_trail`) and `Snowy Frost Path` (`pavelet:snowy_frost_path`) as built-in presets with English (`en_us`) and Indonesian (`id_id`) translations. Missing built-in preset files are now seeded into `config/pavelet/presets/` on startup without overwriting existing files.
+- **Support Links (Ko-fi)**: Added Ko-fi support links in `.github/FUNDING.yml`, `README.md`, Mod Menu (`modmenu.kofi`), and a `♥ Ko-fi` button with a native URL confirmation dialog in the Pavelet configuration screen.
+
+### Changed
+- **Unbiased Palette Sampling & Smooth Radial Blending**: Added CDF-equalized noise sampling for palette selection and outer-edge dithering so blocks at the end of a palette (especially `BORDER` blocks) appear at their configured weights while keeping organic Simplex clustering. Added smooth radial falloff across `CORE`, `EDGE`, and `BORDER` zones so path edges fade gradually into surrounding terrain.
+- **Rebalanced Built-In Presets**: Updated all four original built-in presets (`Rustic Dirt Path`, `Stone & Cobble Road`, `Gravel Trail`, and `Desert Sandstone Path`) for smoother color transitions against surrounding biomes, including earthy outer borders on dirt and stone roads and dusty `packed_mud` + `sand` borders on desert paths. Existing installations keep edited config files intact and can click **Reset** in the preset editor to apply the new defaults.
+
+### Fixed
+- **Solid Snow Block Protection**: Narrowed foliage clearing and downward terrain descent to thin snow layers (`minecraft:snow`) instead of the full `#minecraft:snow` tag, preventing solid snow blocks (`minecraft:snow_block`) above or beside paths from being cleared as foliage or treated as open ceilings.
+- **Tinted Ghost Mode Colors**: Added dedicated tint colors for all built-in preset blocks (including `snow_block`, `calcite`, `diorite`, `podzol`, `packed_mud`, `smooth_sandstone`, `cut_sandstone`, and `mossy_cobblestone`) so shader-safe Tinted previews no longer fall back to cyan.
+- **Noise Guard & Pickaxe Fallback**: Added safe handling for non-finite (`NaN`/`Infinity`) noise inputs and added `packed_mud` to the offline pickaxe tool resolver fallback.
 
 ## [1.0.0-beta.2+26.2] - 2026-12-24
 
@@ -39,6 +53,7 @@ Initial public beta release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=
 - **Native 4-Tab In-Game GUI & Block Picker**: Mod Menu configuration screen (`Path Presets`, `Visual & Controls`, `Gameplay & Server Defaults`, `Materials`) with in-memory drafts (`Save & Apply` / `Cancel`), 4 built-in presets, a searchable 36-slot visual Block Picker, and remote-server read-only locks.
 - **Server Administration, Permissions & Localization**: `config/pavelet.json`, `/pavelet reload`, optional Fabric Permissions API (`pavelet.use`, `pavelet.waypoint.use`, `pavelet.admin`), `PaveletBlockEditCallback` API for land-claim mods, and English (`en_us`) + Indonesian (`id_id`) translations.
 
-[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.2+26.2...HEAD
+[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.3+26.2...HEAD
+[1.0.0-beta.3+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.2+26.2...v1.0.0-beta.3+26.2
 [1.0.0-beta.2+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.1+26.2...v1.0.0-beta.2+26.2
 [1.0.0-beta.1+26.2]: https://github.com/zennixze/Pavelet/releases/tag/v1.0.0-beta.1+26.2
