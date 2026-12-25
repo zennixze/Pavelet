@@ -302,4 +302,12 @@ class GroundScannerTest {
         assertThat(GroundScanner.scanColumn(world, 12, 12, 64, brickPersonalPreset, false).isValid()).isFalse();
         assertThat(GroundScanner.scanColumn(world, 13, 12, 64, brickPersonalPreset, false).isValid()).isTrue();
     }
+
+    @Test
+    @DisplayName("isDescendable penetrates thin snow layers and powder snow but treats solid snow_block as solid")
+    void testSnowLayerVsSolidSnowBlockDescendable() {
+        assertThat(GroundScanner.isDescendable(Blocks.SNOW.defaultBlockState())).isTrue();
+        assertThat(GroundScanner.isDescendable(Blocks.POWDER_SNOW.defaultBlockState())).isTrue();
+        assertThat(GroundScanner.isDescendable(Blocks.SNOW_BLOCK.defaultBlockState())).isFalse();
+    }
 }

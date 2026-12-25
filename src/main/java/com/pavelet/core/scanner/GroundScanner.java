@@ -315,7 +315,7 @@ public final class GroundScanner {
             return true;
         }
         if (state.is(BlockTags.LEAVES) || state.is(BlockTags.FLOWERS)
-                || state.is(BlockTags.SNOW) || state.is(Blocks.POWDER_SNOW)
+                || state.is(Blocks.SNOW) || state.is(Blocks.POWDER_SNOW)
                 || state.is(Blocks.SHORT_GRASS) || state.is(Blocks.FERN)
                 || state.is(Blocks.TALL_GRASS) || state.is(Blocks.LARGE_FERN)
                 || state.is(Blocks.SCULK_VEIN) || state.is(Blocks.HANGING_ROOTS)

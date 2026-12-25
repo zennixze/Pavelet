@@ -44,7 +44,7 @@ public final class FoliageClearer {
         } catch (Exception ignored) {
             // Unbound dynamic tag fallback
         }
-        if (state.is(BlockTags.REPLACEABLE) || state.is(BlockTags.FLOWERS) || state.is(BlockTags.SNOW)) {
+        if (state.is(BlockTags.REPLACEABLE) || state.is(BlockTags.FLOWERS) || state.is(Blocks.SNOW)) {
             return true;
         }
         return state.getBlock() instanceof DoublePlantBlock;

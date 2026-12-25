@@ -120,4 +120,20 @@ class FoliageClearerTest {
 
         assertThat(FoliageClearer.collectFoliageToClear(world, groundPos)).isEmpty();
     }
+
+    @Test
+    @DisplayName("Thin snow layers are cleared as foliage while solid snow blocks are preserved")
+    void testClearsSnowLayersButPreservesSolidSnowBlocks() {
+        assertThat(FoliageClearer.isReplaceableFoliage(Blocks.SNOW.defaultBlockState())).isTrue();
+        assertThat(FoliageClearer.isReplaceableFoliage(Blocks.SNOW_BLOCK.defaultBlockState())).isFalse();
+
+        TestWorld world = new TestWorld();
+        BlockPos groundPos = new BlockPos(30, 64, 30);
+        world.setBlockState(groundPos, Blocks.SNOW_BLOCK.defaultBlockState());
+        world.setBlockState(groundPos.above(1), Blocks.SNOW.defaultBlockState());
+        world.setBlockState(groundPos.above(2), Blocks.SNOW_BLOCK.defaultBlockState());
+
+        assertThat(FoliageClearer.collectFoliageToClear(world, groundPos))
+                .containsExactly(groundPos.above(1));
+    }
 }

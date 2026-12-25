@@ -33,14 +33,18 @@ public final class PresetDiskIO {
             "rustic_dirt_path.json",
             "stone_cobble_road.json",
             "gravel_trail.json",
-            "desert_sandstone_path.json"
+            "desert_sandstone_path.json",
+            "taiga_forest_trail.json",
+            "snowy_frost_path.json"
     };
 
     private static final Set<Identifier> BUILTIN_PRESET_IDS = Set.of(
             Identifier.fromNamespaceAndPath("pavelet", "rustic_dirt_path"),
             Identifier.fromNamespaceAndPath("pavelet", "stone_cobble_road"),
             Identifier.fromNamespaceAndPath("pavelet", "gravel_trail"),
-            Identifier.fromNamespaceAndPath("pavelet", "desert_sandstone_path")
+            Identifier.fromNamespaceAndPath("pavelet", "desert_sandstone_path"),
+            Identifier.fromNamespaceAndPath("pavelet", "taiga_forest_trail"),
+            Identifier.fromNamespaceAndPath("pavelet", "snowy_frost_path")
     );
 
     private PresetDiskIO() {}
@@ -116,21 +120,20 @@ public final class PresetDiskIO {
                 Files.writeString(readme, readmeContent, StandardCharsets.UTF_8);
             }
 
-            boolean hasPresets;
-            try (Stream<Path> stream = Files.list(presetsDir)) {
-                hasPresets = stream.anyMatch(p -> p.toString().endsWith(JSON_EXTENSION));
-            }
-
-            if (!hasPresets) {
-                LOGGER.info("[Pavelet] Seeding default presets into config/pavelet/presets/...");
-                for (String file : BUILTIN_PRESET_FILES) {
+            int seededCount = 0;
+            for (String file : BUILTIN_PRESET_FILES) {
+                Path target = presetsDir.resolve(file);
+                if (!Files.exists(target)) {
                     try (InputStream in = PathPresetManager.class.getResourceAsStream("/data/pavelet/pavelet_presets/" + file)) {
                         if (in != null) {
-                            Path target = presetsDir.resolve(file);
                             Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                            seededCount++;
                         }
                     }
                 }
+            }
+            if (seededCount > 0) {
+                LOGGER.info("[Pavelet] Seeded {} missing built-in preset(s) into config/pavelet/presets/", seededCount);
             }
         } catch (Exception e) {
             LOGGER.error("[Pavelet] Failed to seed default presets into config directory", e);

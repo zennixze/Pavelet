@@ -35,4 +35,4 @@ Thanks for your interest in contributing to Pavelet!
 
 ## License
 
-By contributing to Pavelet, you agree that your contributions will be licensed under the **GNU Lesser General Public License v3.0 (`LGPL-3.0-only`)** — see [COPYING.LESSER](COPYING.LESSER) and [COPYING](COPYING).
+By contributing to Pavelet, you agree that your contributions will be licensed under the **GNU Lesser General Public License v3.0 (`LGPL-3.0-only`)**. See [COPYING.LESSER](COPYING.LESSER) and [COPYING](COPYING).

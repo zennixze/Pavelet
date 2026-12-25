@@ -12,28 +12,33 @@
   "clear_foliage": true,
   "palette": [
     {
-      "block": "minecraft:cobblestone",
-      "weight": 55.0,
-      "zone": "core"
-    },
-    {
       "block": "minecraft:stone_bricks",
       "weight": 30.0,
       "zone": "core"
     },
     {
-      "block": "minecraft:mossy_cobblestone",
-      "weight": 25.0,
-      "zone": "edge"
+      "block": "minecraft:cobblestone",
+      "weight": 50.0,
+      "zone": "core"
     },
     {
       "block": "minecraft:andesite",
       "weight": 25.0,
+      "zone": "any"
+    },
+    {
+      "block": "minecraft:mossy_cobblestone",
+      "weight": 35.0,
       "zone": "edge"
     },
     {
       "block": "minecraft:gravel",
-      "weight": 20.0,
+      "weight": 35.0,
+      "zone": "border"
+    },
+    {
+      "block": "minecraft:coarse_dirt",
+      "weight": 30.0,
       "zone": "border"
     }
   ]

@@ -8,11 +8,11 @@
 
 ## Reporting a Vulnerability or Server Exploit
 
-If you discover a security vulnerability or multiplayer exploit in Pavelet—such as:
+If you discover a security vulnerability or multiplayer exploit in Pavelet, such as:
 
 - Item duplication or inventory corruption
 - Land-claim (`PaveletBlockEditCallback`) or vanilla spawn-protection bypass
-- Permission check bypass (`pavelet.use`, `pavelet.waypoint.use`, `pavelet.admin`)
+- Permission check bypass (`pavelet.use`, `pavelet.waypoint.use`, `pavelet.custom_preset`, `pavelet.admin`)
 - Malformed packet crash or server denial-of-service (DoS)
 
 **Please do not open a public GitHub issue.** Instead, report it privately via one of the following channels:

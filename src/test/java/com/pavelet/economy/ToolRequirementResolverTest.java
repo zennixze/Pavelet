@@ -158,6 +158,7 @@ class ToolRequirementResolverTest {
         assertThat(ToolRequirementResolver.getRequiredToolTag(Blocks.CALCITE.defaultBlockState(), dirt)).isEqualTo(ItemTags.PICKAXES);
         assertThat(ToolRequirementResolver.getRequiredToolTag(Blocks.PACKED_ICE.defaultBlockState(), dirt)).isEqualTo(ItemTags.PICKAXES);
         assertThat(ToolRequirementResolver.getRequiredToolTag(Blocks.BASALT.defaultBlockState(), dirt)).isEqualTo(ItemTags.PICKAXES);
+        assertThat(ToolRequirementResolver.getRequiredToolTag(Blocks.PACKED_MUD.defaultBlockState(), dirt)).isEqualTo(ItemTags.PICKAXES);
 
         // Shovel-dug biomes
         assertThat(ToolRequirementResolver.getRequiredToolTag(Blocks.SOUL_SAND.defaultBlockState(), cobble)).isEqualTo(ItemTags.SHOVELS);

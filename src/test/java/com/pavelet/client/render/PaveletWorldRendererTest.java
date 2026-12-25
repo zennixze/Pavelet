@@ -1,17 +1,30 @@
 package com.pavelet.client.render;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 class PaveletWorldRendererTest {
+
+    @BeforeAll
+    static void initMinecraft() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
 
     @Test
     @DisplayName("isWithinDistanceCulling correctly filters blocks beyond max distance")
@@ -150,6 +163,23 @@ class PaveletWorldRendererTest {
             assertThat(bytes[1]).isEqualTo((byte) 'P');
             assertThat(bytes[2]).isEqualTo((byte) 'N');
             assertThat(bytes[3]).isEqualTo((byte) 'G');
+        }
+    }
+
+    @Test
+    @DisplayName("getBlockTintColor assigns themed tints (not default cyan fallback) to every built-in preset block")
+    void testGetBlockTintColorCoversAllBuiltinPresetBlocks() {
+        int fallbackCyan = ARGB.color(70, 0, 200, 255);
+        List<Block> builtinBlocks = List.of(
+                Blocks.DIRT_PATH, Blocks.COARSE_DIRT, Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.ROOTED_DIRT,
+                Blocks.STONE_BRICKS, Blocks.ANDESITE, Blocks.MOSSY_COBBLESTONE,
+                Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.SANDSTONE, Blocks.PACKED_MUD, Blocks.SAND,
+                Blocks.PODZOL, Blocks.DIORITE, Blocks.CALCITE, Blocks.SNOW_BLOCK
+        );
+        for (Block block : builtinBlocks) {
+            assertThat(PaveletWorldRenderer.getBlockTintColor(block.defaultBlockState()))
+                    .as("Built-in block %s must have a dedicated tint color instead of cyan fallback", block)
+                    .isNotEqualTo(fallbackCyan);
         }
     }
 }

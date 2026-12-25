@@ -99,15 +99,24 @@ public record PathPreset(
     }
 
     /**
-     * Selects a block identifier from this preset's palette based on normalized noise value and radial distance.
+     * Selects a block identifier from this preset's palette based on normalized noise value and radial distance,
+     * weighting matching zone entries with their smooth radial {@link PlacementZone#weightMultiplier(double)}.
      */
     public Identifier selectBlock(double noiseValue, double normalizedDistance) {
         List<PaletteEntry> matching = this.palette.stream()
                 .filter(e -> e.zone().matches(normalizedDistance))
                 .toList();
 
-        List<PaletteEntry> candidates = matching.isEmpty() ? this.palette : matching;
-        PaletteEntry entry = SimplexNoiseHelper.selectPaletteEntry(noiseValue, candidates, PaletteEntry::weight);
+        if (matching.isEmpty()) {
+            PaletteEntry entry = SimplexNoiseHelper.selectPaletteEntry(noiseValue, this.palette, PaletteEntry::weight);
+            return entry.blockId();
+        }
+
+        PaletteEntry entry = SimplexNoiseHelper.selectPaletteEntry(
+                noiseValue,
+                matching,
+                e -> e.weight() * e.zone().weightMultiplier(normalizedDistance)
+        );
         return entry.blockId();
     }
 
