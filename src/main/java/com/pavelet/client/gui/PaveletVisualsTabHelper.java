@@ -27,7 +27,10 @@ public final class PaveletVisualsTabHelper {
         int col2X = col1X + colW + colSpacing;
         int y = 44;
 
-        Component subTitle = Component.literal("Client Preferences (Active in All Modes)").withStyle(net.minecraft.ChatFormatting.DARK_AQUA);
+        Component subTitle = Component.translatableWithFallback(
+                "pavelet.gui.visuals.subtitle",
+                "Client Preferences (Active in All Modes)"
+        ).withStyle(net.minecraft.ChatFormatting.DARK_AQUA);
         screen.addRenderable(new StringWidget(col1X, y, totalW, 12, subTitle, screen.getFont()));
         y += 14;
 
@@ -162,8 +165,15 @@ public final class PaveletVisualsTabHelper {
     }
 
     private static Component formatGhostStyleButton(String style) {
+        String normalized = PaveletConfig.normalizeGhostStyle(style);
+        Component styleLabel = switch (normalized) {
+            case PaveletConfig.GHOST_STYLE_TINTED -> Component.translatableWithFallback("pavelet.config.ghostBlockStyle.tinted", "Tinted");
+            case PaveletConfig.GHOST_STYLE_WIREFRAME -> Component.translatableWithFallback("pavelet.config.ghostBlockStyle.wireframe", "Wireframe");
+            default -> Component.translatableWithFallback("pavelet.config.ghostBlockStyle.textured", "Textured");
+        };
         return Component.translatable("pavelet.config.ghostBlockStyle")
-                .append(": " + PaveletConfig.formatGhostStyleLabel(style));
+                .append(": ")
+                .append(styleLabel);
     }
 
     private static Component formatOpacityLabel(float opacity) {

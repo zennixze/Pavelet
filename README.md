@@ -37,9 +37,9 @@ Pavelet lets you lay curved roads and trails without placing every block by hand
   - Keeps a 3D build guide visible while you walk so you can watch blocks fill in one by one, pauses cleanly if you run out of materials mid-build, and lets you cancel anytime via `/pavelet cancel`.
   - Flattening convertible soils into Dirt Path uses your shovel (no blocks needed), while paving over stone, sand, or gravel uses Dirt automatically.
 - **Creative Mode Undo & Redo**: Builds paths instantly with no range limit or item cost, with up to 10 undo/redo steps (`/pavelet undo path` and `/pavelet redo path`).
-- **Blueprint Mode for Vanilla Servers**: Works on unmodded servers as a client-side visual guide. Lock your stencil with `Shift + Right Click` to build by hand with zero-packet hotbar slot hints, optional Auto-Pick (off by default for strict anti-cheat servers), and automatic completion once the path is finished.
+- **Blueprint Mode for Vanilla Servers**: Works on unmodded servers as a client-side visual guide with local `/pvl` commands (`toggle`, `preset`, `radius`, `tool`, `undo`, `redo`, `clear`, `status`, `help`, `menu`) that send zero packets to the server. Lock your stencil with `Shift + Right Click` to build by hand with zero-packet hotbar slot hints, optional Auto-Pick (off by default for strict anti-cheat servers), and automatic completion once the path is finished.
 - **Multiplayer & Co-Op Previews**: Nearby teammates (or nearby players if you are not on a team) can see your planned routes (lavender) and active builds (amber) within 48 blocks. Vanilla clients on a Pavelet server can still plot and build paths with their tool and commands.
-- **In-Game Config & Preset Editor**: Open the 4-tab settings screen through **Mod Menu** (even from the Title Screen) to adjust visuals, review gameplay rules, check a live Survival material list, or build custom road palettes using a searchable visual Block Picker without editing JSON files by hand.
+- **In-Game Config & Preset Editor**: Press **K** or run `/pvl menu` anywhere in-game (no Mod Menu required; **Mod Menu** adds Title Screen access) to open the 4-tab settings screen. Adjust visuals, review gameplay rules, check a live Survival material list, or build custom road palettes with live zone percentage tooltips and a searchable visual Block Picker without editing JSON files by hand.
 
 <div align="center">
 
@@ -53,10 +53,10 @@ Pavelet lets you lay curved roads and trails without placing every block by hand
 
 ## Quick Start
 
-1. Hold a **Wooden Shovel** and press **Shift + Left Click** (or run `/pavelet`) to enable Pavelet.
+1. Hold a **Wooden Shovel** (hovering it shows Pavelet's status and shortcuts) and press **Shift + Left Click** (or run `/pavelet`) to enable Pavelet.
 2. **Right Click** along the ground to place 2 or more waypoints.
-3. Use **Shift + Mouse Wheel** to switch road presets (*Rustic Dirt Path*, *Stone & Cobble Road*, *Gravel Trail*, *Desert Sandstone Path*, *Taiga Forest Trail*, *Snowy Frost Path*, or your own) and **R + Mouse Wheel** to adjust path width (1 to 5).
-4. Press **Shift + Right Click** on the ground to start building (or to lock or unlock the Blueprint stencil on vanilla and blueprint-only servers).
+3. Use **Shift + Mouse Wheel** to switch road presets (*Rustic Dirt Path*, *Stone & Cobble Road*, *Gravel Trail*, *Desert Sandstone Path*, *Taiga Forest Trail*, *Snowy Frost Path*, or your own) and **R + Mouse Wheel** to adjust path width (1 to 5). Press **K** or run `/pvl menu` anytime to open settings, or `/pvl help` for a quick guide.
+4. Press **Shift + Right Click** on the ground twice within 3 seconds to confirm and start auto-building (2-step confirmation can be turned off under *Visual & Controls*), or once to lock or unlock the Blueprint stencil on vanilla and blueprint-only servers.
 
 ---
 
@@ -66,9 +66,10 @@ When holding your bound tool with Pavelet enabled:
 
 | Action | Description | Default Input |
 | :--- | :--- | :--- |
+| **Open Menu** | Open Pavelet configuration and preset editor | **K** / `/pvl menu` |
 | **Toggle Pavelet** | Turn Pavelet ON / OFF | **Shift + Left Click** / `Toggle Pavelet ON/OFF` keybind |
 | **Add Waypoint** | Place the next path point | **Right Click (Ground)** |
-| **Build Path** | Confirm and build the planned path | **Shift + Right Click (Ground)** / `/pavelet confirm` |
+| **Build Path** | Confirm and build the planned path | **Shift + Right Click (Ground)** (2x within 3s by default) / `/pavelet confirm` |
 | **Lock / Unlock Blueprint** | Lock or unlock the stencil (vanilla / blueprint-only servers) | **Shift + Right Click (Ground)** |
 | **Undo Waypoint** | Remove the last waypoint | **Shift + Right Click (Air)** / `Undo Waypoint` keybind / `/pavelet undo` |
 | **Redo Waypoint** | Restore the last undone waypoint | `Redo Waypoint` keybind / `/pavelet redo` |
@@ -77,7 +78,7 @@ When holding your bound tool with Pavelet enabled:
 | **Cycle Preset** | Switch between path presets | **Shift + Mouse Wheel** / `Next/Previous Preset` keybinds |
 | **Adjust Width** | Change path radius (1 to 5) | **R + Mouse Wheel** / `Increase/Decrease Radius` keybinds |
 
-All 9 keybinds can be customized in Minecraft's Controls menu under **Pavelet** (or via **Configure Key Binds...** in the **Visual & Controls** tab).
+All 10 keybinds can be customized in Minecraft's Controls menu under **Pavelet** (or via **Configure Key Binds...** in the **Visual & Controls** tab).
 
 ---
 
@@ -97,8 +98,12 @@ All 9 keybinds can be customized in Minecraft's Controls menu under **Pavelet** 
 | `/pavelet redo [waypoint\|path]` | Redo last waypoint, or re-apply last undone path (Creative only) |
 | `/pavelet clear` | Clear all active waypoints |
 | `/pavelet status` / `config` | View your current Pavelet settings and waypoint count |
+| `/pavelet menu` | Open the in-game configuration and preset editor |
+| `/pavelet help` | Print a quick control guide with a clickable `[⚙ Open Menu]` button |
 | `/pavelet config defaultTool <item>` | Set the server's default tool *(Admin / OP 2+, console-capable)* |
 | `/pavelet reload` | Reload config and presets and sync connected clients *(Admin / OP 2+, console-capable)* |
+
+On vanilla or non-Pavelet servers, Blueprint Mode handles `/pvl` (`toggle`, `on`, `off`, `preset`, `radius`, `tool`, `undo`, `redo`, `clear`, `status`, `config`, `help`, and `menu`) locally on the client without sending packets to the server.
 
 ---
 
@@ -106,7 +111,7 @@ All 9 keybinds can be customized in Minecraft's Controls menu under **Pavelet** 
 
 Pavelet includes 6 built-in presets (*Rustic Dirt Path*, *Stone & Cobble Road*, *Gravel Trail*, *Desert Sandstone Path*, *Taiga Forest Trail*, and *Snowy Frost Path*) and seeds missing default files into `config/pavelet/presets/` on startup.
 
-You can create, copy, edit, or reset presets directly in-game via **Mod Menu → Pavelet → Path Presets**, or add JSON files to `config/pavelet/presets/` (or a datapack under `data/<namespace>/pavelet_presets/`). On multiplayer servers that allow custom player presets (enabled by default), server presets stay read-only while you can create, copy, and edit personal presets stored locally on your client. The server validates those personal presets before building:
+You can create, copy, edit, or reset presets directly in-game by pressing **K** (or running `/pvl menu`, or opening **Mod Menu → Pavelet → Path Presets**), or add JSON files to `config/pavelet/presets/` (or a datapack under `data/<namespace>/pavelet_presets/`). On multiplayer servers that allow custom player presets (enabled by default), server presets stay read-only while you can create, copy, and edit personal presets stored locally on your client. The server validates those personal presets before building:
 
 ```json
 {
@@ -151,7 +156,7 @@ Palette zones control where each block appears across the width of the path: `co
 - **Fabric Loader**: `>=0.19.3`
 - **Fabric API**: For Minecraft 26.2
 - **Java**: `25` or higher
-- **Optional**: [Mod Menu](https://modrinth.com/mod/modmenu) (for in-game GUI access) and Fabric Permissions API
+- **Optional**: [Mod Menu](https://modrinth.com/mod/modmenu) (adds Title Screen config access; the in-game menu also works via `K` or `/pvl menu` without it) and Fabric Permissions API
 
 ---
 
@@ -161,7 +166,7 @@ Palette zones control where each block appears across the width of the path: `co
 git clone https://github.com/zennixze/Pavelet.git
 cd Pavelet
 
-# Build the mod JAR (output: build/libs/pavelet-1.0.0-beta.3+26.2.jar)
+# Build the mod JAR (output: build/libs/pavelet-1.0.0-beta.4+26.2.jar)
 ./gradlew build
 
 # Run unit tests

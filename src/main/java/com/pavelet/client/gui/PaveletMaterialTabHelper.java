@@ -44,8 +44,12 @@ public final class PaveletMaterialTabHelper {
             Consumer<AbstractWidget> widgetAdder
     ) {
         if (client == null || client.player == null || client.level == null) {
-            Component header = Component.literal("§eMaterial Checklist is available only in-game.");
-            Component subheader = Component.literal("§7Join a world to view live waypoint routes and inventory status.");
+            Component header = Component.translatableWithFallback(
+                    "pavelet.gui.materials.out_of_world.title",
+                    "§eMaterial Checklist is available only in-game.");
+            Component subheader = Component.translatableWithFallback(
+                    "pavelet.gui.materials.out_of_world.subtitle",
+                    "§7Join a world to view live waypoint routes and inventory status.");
 
             int hw = font.width(header);
             int sw = font.width(subheader);
@@ -69,14 +73,19 @@ public final class PaveletMaterialTabHelper {
 
         // Header Preset Title
         String displayPresetName = PaveletHudOverlay.resolvePresetDisplayName(activePreset, activePreset.id());
-        String titleText = String.format("§6[Preset] §f%s §7(ID: %s)", displayPresetName, activePreset.id().getPath());
-        widgetAdder.accept(new StringWidget(tableLeft, topY, tableW, 12, Component.literal(titleText), font));
+        Component titleComp = Component.translatableWithFallback(
+                "pavelet.gui.materials.preset_header",
+                "§6[Preset] §f%s §7(ID: %s)",
+                displayPresetName, activePreset.id().getPath());
+        widgetAdder.accept(new StringWidget(tableLeft, topY, tableW, 12, titleComp, font));
         topY += 15;
 
         if (isCreative) {
             widgetAdder.accept(new StringWidget(
                     tableLeft, topY, tableW, 14,
-                    Component.literal("§bCreative Mode Active — Unlimited placements, 0 items consumed."), font
+                    Component.translatableWithFallback(
+                            "pavelet.gui.materials.creative_mode",
+                            "§bCreative Mode Active — Unlimited placements, 0 items consumed."), font
             ));
             return;
         }
@@ -100,10 +109,15 @@ public final class PaveletMaterialTabHelper {
             );
             requiredMap.putAll(activeSummary.required());
 
-            String routeBanner = String.format("§eActive Route: §f%s blocks §7| Route Sufficiency: %s",
+            Component sufficiencyComp = activeSummary.isSufficient()
+                    ? Component.translatableWithFallback("pavelet.gui.materials.ready_100", "§a100% (Ready)")
+                    : Component.literal(String.format(Locale.ROOT, "§c%.0f%%", activeSummary.sufficientRatio() * 100));
+            Component routeBanner = Component.translatableWithFallback(
+                    "pavelet.gui.materials.active_route",
+                    "§eActive Route: §f%s blocks §7| Route Sufficiency: %s",
                     MaterialCostEstimator.formatStackNotation(activeSummary.totalBlocks()),
-                    activeSummary.isSufficient() ? "§a100% (Ready)" : String.format(Locale.ROOT, "§c%.0f%%", activeSummary.sufficientRatio() * 100));
-            widgetAdder.accept(new StringWidget(tableLeft, topY, tableW, 12, Component.literal(routeBanner), font));
+                    sufficiencyComp);
+            widgetAdder.accept(new StringWidget(tableLeft, topY, tableW, 12, routeBanner, font));
         } else {
             // Preset template breakdown (estimate 64 blocks reference road)
             int sampleTotal = 64;
@@ -122,7 +136,9 @@ public final class PaveletMaterialTabHelper {
             }
             widgetAdder.accept(new StringWidget(
                     tableLeft, topY, tableW, 12,
-                    Component.literal("§7No active waypoints marked. Showing estimated 64-block sample breakdown:"), font
+                    Component.translatableWithFallback(
+                            "pavelet.gui.materials.sample_header",
+                            "§7No active waypoints marked. Showing estimated 64-block sample breakdown:"), font
             ));
         }
 
@@ -141,11 +157,11 @@ public final class PaveletMaterialTabHelper {
         int col5W = 60;  // Status
 
         // Table Header Row
-        widgetAdder.accept(new StringWidget(col1X, topY + 3, col1W, 12, Component.literal("§6Material"), font));
-        widgetAdder.accept(new StringWidget(col2X, topY + 3, col2W, 12, Component.literal("§eNeed"), font));
-        widgetAdder.accept(new StringWidget(col3X, topY + 3, col3W, 12, Component.literal("§bInventory"), font));
-        widgetAdder.accept(new StringWidget(col4X, topY + 3, col4W, 12, Component.literal("§cDeficit"), font));
-        widgetAdder.accept(new StringWidget(col5X, topY + 3, col5W, 12, Component.literal("§fStatus"), font));
+        widgetAdder.accept(new StringWidget(col1X, topY + 3, col1W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.material", "§6Material"), font));
+        widgetAdder.accept(new StringWidget(col2X, topY + 3, col2W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.need", "§eNeed"), font));
+        widgetAdder.accept(new StringWidget(col3X, topY + 3, col3W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.inventory", "§bInventory"), font));
+        widgetAdder.accept(new StringWidget(col4X, topY + 3, col4W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.deficit", "§cDeficit"), font));
+        widgetAdder.accept(new StringWidget(col5X, topY + 3, col5W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.status", "§fStatus"), font));
 
         int tableBottom = height - 32;
         int rowY = topY + 18;
@@ -165,12 +181,17 @@ public final class PaveletMaterialTabHelper {
         int rowIndex = 0;
 
         if (requiredMap.isEmpty()) {
-            String emptyMsg = sampleDirtPathBlocks > 0
-                    ? String.format("§aDirt Path (~%d blocks): Shovel on soil, or Dirt on stone/sand", sampleDirtPathBlocks)
-                    : "§aNo inventory items required! (Direct shovel conversion on soil)";
+            Component emptyMsg = sampleDirtPathBlocks > 0
+                    ? Component.translatableWithFallback(
+                            "pavelet.gui.materials.dirt_path_only",
+                            "§aDirt Path (~%s blocks): Shovel on soil, or Dirt on stone/sand",
+                            sampleDirtPathBlocks)
+                    : Component.translatableWithFallback(
+                            "pavelet.gui.materials.no_items_needed",
+                            "§aNo inventory items required! (Direct shovel conversion on soil)");
             widgetAdder.accept(new StringWidget(
                     tableLeft + 8, rowY + 4, tableW - 16, 14,
-                    Component.literal(emptyMsg), font
+                    emptyMsg, font
             ));
             rowY += 22;
             sampleDirtPathBlocks = 0;
@@ -179,7 +200,10 @@ public final class PaveletMaterialTabHelper {
                 if (rowIndex++ >= displayLimit) {
                     widgetAdder.accept(new StringWidget(
                             tableLeft + 8, rowY, tableW - 16, 12,
-                            Component.literal(String.format("§7... and %d more materials", requiredMap.size() - displayLimit)), font
+                            Component.translatableWithFallback(
+                                    "pavelet.gui.materials.more_materials",
+                                    "§7... and %s more materials",
+                                    requiredMap.size() - displayLimit), font
                     ));
                     rowY += 16;
                     break;
@@ -203,14 +227,20 @@ public final class PaveletMaterialTabHelper {
                 widgetAdder.accept(new StringWidget(col2X, rowY, col2W, 12, Component.literal("§e" + MaterialCostEstimator.formatShortStack(required)), font));
                 widgetAdder.accept(new StringWidget(col3X, rowY, col3W, 12, Component.literal("§b" + MaterialCostEstimator.formatShortStack(available)), font));
                 widgetAdder.accept(new StringWidget(col4X, rowY, col4W, 12, Component.literal(missing > 0 ? "§c" + MaterialCostEstimator.formatShortStack(missing) : "§70"), font));
-                widgetAdder.accept(new StringWidget(col5X, rowY, col5W, 12, Component.literal(isReady ? "§a✔ Ready" : "§c✖ Missing"), font));
+                widgetAdder.accept(new StringWidget(col5X, rowY, col5W, 12,
+                        isReady
+                                ? Component.translatableWithFallback("pavelet.gui.materials.status.ready", "§a✔ Ready")
+                                : Component.translatableWithFallback("pavelet.gui.materials.status.missing", "§c✖ Missing"), font));
 
                 rowY += 16;
             }
             if (sampleDirtPathBlocks > 0 && rowY + 14 <= tableBottom) {
                 widgetAdder.accept(new StringWidget(
                         tableLeft + 8, rowY, tableW - 16, 12,
-                        Component.literal(String.format("§7+ ~%d Dirt Path (Shovel on soil, or Dirt on stone/sand)", sampleDirtPathBlocks)), font
+                        Component.translatableWithFallback(
+                                "pavelet.gui.materials.dirt_path_extra",
+                                "§7+ ~%s Dirt Path (Shovel on soil, or Dirt on stone/sand)",
+                                sampleDirtPathBlocks), font
                 ));
                 rowY += 15;
             }
@@ -221,35 +251,46 @@ public final class PaveletMaterialTabHelper {
             rowY += 4;
             widgetAdder.accept(new StringWidget(
                     tableLeft + 8, rowY, tableW - 16, 12,
-                    Component.literal("§6──── 🔨 Tool Durability Requirements ────"), font));
+                    Component.translatableWithFallback("pavelet.gui.materials.tools.header", "§6──── 🔨 Tool Durability Requirements ────"), font));
             rowY += 14;
 
-            widgetAdder.accept(new StringWidget(col1X, rowY, col1W, 12, Component.literal("§6Tool Type"), font));
-            widgetAdder.accept(new StringWidget(col2X, rowY, col2W, 12, Component.literal("§eNeed"), font));
-            widgetAdder.accept(new StringWidget(col3X, rowY, col3W, 12, Component.literal("§bAvailable"), font));
-            widgetAdder.accept(new StringWidget(col4X, rowY, col4W, 12, Component.literal("§cDeficit"), font));
-            widgetAdder.accept(new StringWidget(col5X, rowY, col5W, 12, Component.literal("§fStatus"), font));
+            widgetAdder.accept(new StringWidget(col1X, rowY, col1W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.tool_type", "§6Tool Type"), font));
+            widgetAdder.accept(new StringWidget(col2X, rowY, col2W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.need", "§eNeed"), font));
+            widgetAdder.accept(new StringWidget(col3X, rowY, col3W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.available", "§bAvailable"), font));
+            widgetAdder.accept(new StringWidget(col4X, rowY, col4W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.deficit", "§cDeficit"), font));
+            widgetAdder.accept(new StringWidget(col5X, rowY, col5W, 12, Component.translatableWithFallback("pavelet.gui.materials.col.status", "§fStatus"), font));
             rowY += 14;
 
             for (var toolEntry : activeSummary.toolCosts().values()) {
                 if (rowY + 12 > tableBottom) {
                     break;
                 }
-                String typeName = toolEntry.toolType().substring(0, 1).toUpperCase()
-                        + toolEntry.toolType().substring(1);
+                Component typeComp = formatLocalizedToolType(toolEntry.toolType());
                 String availableStr = toolEntry.durabilityAvailable()
                         + " (" + toolEntry.toolCount() + "×)";
                 boolean isReady = toolEntry.isSufficient();
 
-                widgetAdder.accept(new StringWidget(col1X, rowY, col1W, 12, Component.literal("§f" + typeName), font));
+                widgetAdder.accept(new StringWidget(col1X, rowY, col1W, 12, Component.literal("§f").append(typeComp), font));
                 widgetAdder.accept(new StringWidget(col2X, rowY, col2W, 12, Component.literal("§e" + toolEntry.durabilityNeeded()), font));
                 widgetAdder.accept(new StringWidget(col3X, rowY, col3W, 12, Component.literal("§b" + availableStr), font));
                 widgetAdder.accept(new StringWidget(col4X, rowY, col4W, 12, Component.literal(toolEntry.deficit() > 0 ? "§c" + toolEntry.deficit() : "§70"), font));
-                widgetAdder.accept(new StringWidget(col5X, rowY, col5W, 12, Component.literal(isReady ? "§a✔ Ready" : "§c✖ Missing"), font));
+                widgetAdder.accept(new StringWidget(col5X, rowY, col5W, 12,
+                        isReady
+                                ? Component.translatableWithFallback("pavelet.gui.materials.status.ready", "§a✔ Ready")
+                                : Component.translatableWithFallback("pavelet.gui.materials.status.missing", "§c✖ Missing"), font));
 
                 rowY += 14;
             }
         }
+    }
+
+    private static Component formatLocalizedToolType(String toolType) {
+        if (toolType == null || toolType.isBlank()) {
+            return Component.translatableWithFallback("pavelet.gui.materials.tool.generic", "Tool");
+        }
+        String lower = toolType.toLowerCase(Locale.ROOT);
+        String fallback = toolType.substring(0, 1).toUpperCase(Locale.ROOT) + toolType.substring(1);
+        return Component.translatableWithFallback("pavelet.gui.materials.tool." + lower, fallback);
     }
 
     private static Item resolveItem(Identifier blockId) {

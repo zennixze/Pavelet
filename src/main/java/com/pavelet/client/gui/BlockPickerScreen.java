@@ -39,7 +39,7 @@ public class BlockPickerScreen extends Screen {
     private Button nextBtn;
 
     public BlockPickerScreen(Screen parent, Consumer<Identifier> onSelectBlock) {
-        super(Component.literal("Pick Palette Block"));
+        super(Component.translatableWithFallback("pavelet.gui.picker.title", "Select Palette Block"));
         this.parent = parent;
         this.onSelectBlock = onSelectBlock;
         this.allBlocks = getAllAvailableBlocks();
@@ -80,8 +80,9 @@ public class BlockPickerScreen extends Screen {
 
         // Real-time Search Box (aligned with 9-column slot grid)
         int searchY = cardTop + 22;
-        this.searchBox = new EditBox(this.font, startX, searchY, gridW, 16, Component.literal("Search"));
-        this.searchBox.setHint(Component.literal("Search blocks (e.g. stone, path)..."));
+        this.searchBox = new EditBox(this.font, startX, searchY, gridW, 16,
+                Component.translatableWithFallback("pavelet.gui.picker.search", "Search"));
+        this.searchBox.setHint(Component.translatableWithFallback("pavelet.gui.picker.search_hint", "Search blocks (e.g. stone, path)..."));
         this.searchBox.setValue(this.searchQuery);
         this.searchBox.setResponder(val -> {
             this.searchQuery = val;
@@ -96,7 +97,7 @@ public class BlockPickerScreen extends Screen {
         int navY = gridStartY + ROWS * (SLOT_SIZE + SPACING) + 6;
         int navBtnW = 46;
 
-        this.prevBtn = Button.builder(Component.literal("◀ Prev"), b -> {
+        this.prevBtn = Button.builder(Component.translatableWithFallback("pavelet.gui.picker.prev", "◀ Prev"), b -> {
             if (this.currentPage > 0) {
                 this.currentPage--;
                 refreshGrid();
@@ -104,7 +105,7 @@ public class BlockPickerScreen extends Screen {
         }).bounds(startX, navY, navBtnW, 18).build();
         this.addRenderableWidget(this.prevBtn);
 
-        this.nextBtn = Button.builder(Component.literal("Next ▶"), b -> {
+        this.nextBtn = Button.builder(Component.translatableWithFallback("pavelet.gui.picker.next", "Next ▶"), b -> {
             if (this.currentPage < getTotalPages(this.cachedFilteredBlocks.size(), PAGE_SIZE) - 1) {
                 this.currentPage++;
                 refreshGrid();
@@ -115,8 +116,8 @@ public class BlockPickerScreen extends Screen {
         // Cancel / Back Button (comfortably framed inside modal card)
         int cancelBtnW = 90;
         int cancelY = navY + 18 + 7;
-        this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onClose())
-                .tooltip(Tooltip.create(Component.literal("Return to previous screen without selecting.")))
+        this.addRenderableWidget(Button.builder(Component.translatableWithFallback("pavelet.gui.btn.cancel", "Cancel"), b -> onClose())
+                .tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.gui.picker.cancel.tooltip", "Return to previous screen without selecting.")))
                 .bounds(this.width / 2 - cancelBtnW / 2, cancelY, cancelBtnW, 18).build());
 
         refreshGrid();
@@ -174,7 +175,10 @@ public class BlockPickerScreen extends Screen {
                     }
                 }
             };
-            slotBtn.setTooltip(Tooltip.create(Component.literal("§6" + formatDisplayName(blockId) + "\n§7" + blockId + "\n§eClick to select")));
+            slotBtn.setTooltip(Tooltip.create(Component.translatableWithFallback(
+                    "pavelet.gui.picker.slot_tooltip",
+                    "§6%s\n§7%s\n§eClick to select",
+                    formatDisplayName(blockId), blockId.toString())));
             this.slotButtons.add(slotBtn);
             this.addRenderableWidget(slotBtn);
         }
@@ -233,13 +237,16 @@ public class BlockPickerScreen extends Screen {
         extractor.nextStratum();
 
         // Header Title
-        extractor.centeredText(this.font, Component.literal("§6§lSelect Palette Block"), this.width / 2, cardTop + 8, 0xFFFFFFFF);
+        extractor.centeredText(this.font,
+                Component.literal("§6§l").append(Component.translatableWithFallback("pavelet.gui.picker.title", "Select Palette Block")),
+                this.width / 2, cardTop + 8, 0xFFFFFFFF);
 
         int totalPages = getTotalPages(this.cachedFilteredBlocks.size(), PAGE_SIZE);
         int gridStartY = getGridStartY();
 
         if (this.cachedFilteredBlocks.isEmpty()) {
-            extractor.centeredText(this.font, Component.literal("§7No matching blocks found for §e\"" + this.searchQuery + "\""),
+            extractor.centeredText(this.font,
+                    Component.translatableWithFallback("pavelet.gui.picker.no_matches", "§7No matching blocks found for §e\"%s\"", this.searchQuery),
                     this.width / 2, gridStartY + 50, 0xFFAAAAAA);
         }
 

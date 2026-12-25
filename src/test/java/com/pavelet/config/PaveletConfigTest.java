@@ -257,6 +257,26 @@ class PaveletConfigTest {
         assertThat(remoteCfg.requireCorrectToolType).isFalse();
         assertThat(remoteCfg.protectCoreZone).isFalse();
         assertThat(remoteCfg.allowSurvivalAutoBuild).isFalse();
+
+        // Vanilla server (Blueprint Mode) helper & save guard: allows local Blueprint geometry settings
+        // (defaultRadius, maxSegmentLength, maxTotalPathLength, protectCoreZone) while keeping auto-build server rules untouched
+        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isVanillaBlueprintRemote(true, false)).isTrue();
+        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isVanillaBlueprintRemote(true, true)).isFalse();
+        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isRemoteAuthoritativeRulesLocked(true, true)).isTrue();
+        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isRemoteAuthoritativeRulesLocked(true, false)).isFalse();
+
+        PaveletConfig vanillaBpCfg = new PaveletConfig();
+        com.pavelet.client.gui.PaveletScreenSaveHelper.applyGameplayConfig(
+                vanillaBpCfg, true, true, 4, 250, 96, 384, false, false, false, 6.0, 8, false, false, false, false
+        );
+        assertThat(vanillaBpCfg.defaultRadius).isEqualTo(4);
+        assertThat(vanillaBpCfg.maxSegmentLength).isEqualTo(96);
+        assertThat(vanillaBpCfg.maxTotalPathLength).isEqualTo(384);
+        assertThat(vanillaBpCfg.protectCoreZone).isFalse();
+        // Auto-build-only server rules remain intact on vanilla remote servers
+        assertThat(vanillaBpCfg.ticksPerBatch).isEqualTo(50);
+        assertThat(vanillaBpCfg.requireMaterialsInSurvival).isTrue();
+        assertThat(vanillaBpCfg.allowSurvivalAutoBuild).isTrue();
     }
 
     @Test

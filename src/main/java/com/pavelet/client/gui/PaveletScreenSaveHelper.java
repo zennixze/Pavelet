@@ -142,12 +142,56 @@ public final class PaveletScreenSaveHelper {
     }
 
     /**
-     * Applies all Gameplay tab fields to config. On remote servers, only the player's defaultRadius
-     * preference is applied; all server-governed rule fields are left untouched.
+     * Applies all Gameplay tab fields to config (15-arg overload preserved for backwards compatibility).
      */
     public static void applyGameplayConfig(
             PaveletConfig config,
             boolean remoteServer,
+            int defaultRadius,
+            int ticksPerBatch,
+            int maxSegmentLength,
+            int maxTotalPathLength,
+            boolean requireMaterials,
+            boolean consumeDurability,
+            boolean survivalProximityMode,
+            double survivalReachDistance,
+            int survivalBlocksPerSecond,
+            boolean requireCorrectToolType,
+            boolean protectCoreZone,
+            boolean allowSurvivalAutoBuild,
+            boolean allowCustomPlayerPresets
+    ) {
+        applyGameplayConfig(
+                config,
+                remoteServer,
+                false,
+                defaultRadius,
+                ticksPerBatch,
+                maxSegmentLength,
+                maxTotalPathLength,
+                requireMaterials,
+                consumeDurability,
+                survivalProximityMode,
+                survivalReachDistance,
+                survivalBlocksPerSecond,
+                requireCorrectToolType,
+                protectCoreZone,
+                allowSurvivalAutoBuild,
+                allowCustomPlayerPresets
+        );
+    }
+
+    /**
+     * Applies all Gameplay tab fields to config.
+     * - Local / singleplayer: updates all fields.
+     * - Vanilla remote server (Blueprint Mode): updates player preferences and local Blueprint geometry limits
+     *   ({@code defaultRadius}, {@code maxSegmentLength}, {@code maxTotalPathLength}, {@code protectCoreZone}).
+     * - Authoritative remote Pavelet server: updates only {@code defaultRadius}; all synced server rules remain untouched.
+     */
+    public static void applyGameplayConfig(
+            PaveletConfig config,
+            boolean remoteServer,
+            boolean vanillaBlueprintRemote,
             int defaultRadius,
             int ticksPerBatch,
             int maxSegmentLength,
@@ -179,6 +223,10 @@ public final class PaveletScreenSaveHelper {
             config.protectCoreZone = protectCoreZone;
             config.allowSurvivalAutoBuild = allowSurvivalAutoBuild;
             config.allowCustomPlayerPresets = allowCustomPlayerPresets;
+        } else if (vanillaBlueprintRemote) {
+            config.maxSegmentLength = maxSegmentLength;
+            config.maxTotalPathLength = maxTotalPathLength;
+            config.protectCoreZone = protectCoreZone;
         }
     }
 
@@ -298,9 +346,11 @@ public final class PaveletScreenSaveHelper {
             }
         }
 
+        boolean vanillaBlueprintRemote = remoteServer && !remoteAuthoritative;
         applyGameplayConfig(
                 config,
                 remoteServer,
+                vanillaBlueprintRemote,
                 screen.cfgDefaultRadius,
                 screen.cfgTicksPerBatch,
                 screen.cfgMaxSegmentLength,
