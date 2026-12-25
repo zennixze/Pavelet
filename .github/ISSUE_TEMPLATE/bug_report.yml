@@ -12,7 +12,7 @@ body:
     id: pavelet-version
     attributes:
       label: Pavelet Version
-      placeholder: e.g. 1.0.0-beta.3+26.2
+      placeholder: e.g. 1.0.0-beta.4+26.2
     validations:
       required: true
 

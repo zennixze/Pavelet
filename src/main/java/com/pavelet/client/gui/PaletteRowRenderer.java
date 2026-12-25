@@ -68,12 +68,13 @@ public final class PaletteRowRenderer {
             int zoneW = Math.max(38, Math.min(48, rightW / 6));
 
             // Block ID Box
-            EditBox blockBox = new EditBox(screen.getFont(), rightX, palY, blockBoxW, 16, Component.literal("Block ID"));
+            EditBox blockBox = new EditBox(screen.getFont(), rightX, palY, blockBoxW, 16,
+                    Component.translatableWithFallback("pavelet.gui.palette.block_id.label", "Block ID"));
             blockBox.setValue(entry.blockId().toString());
             blockBox.setEditable(!readOnly);
             blockBox.setTooltip(Tooltip.create((readOnly && lockedTooltip != null)
                     ? lockedTooltip
-                    : Component.literal("Valid placeable block identifier (e.g. minecraft:dirt_path).")));
+                    : Component.translatableWithFallback("pavelet.gui.palette.block_id.tooltip", "Valid placeable block identifier (e.g. minecraft:dirt_path).")));
             blockBox.setResponder(val -> {
                 if (readOnly) {
                     return;
@@ -126,7 +127,7 @@ public final class PaletteRowRenderer {
             pickBtn.active = !readOnly;
             pickBtn.setTooltip(Tooltip.create((readOnly && lockedTooltip != null)
                     ? lockedTooltip
-                    : Component.literal("Browse and pick a block visually from modal")));
+                    : Component.translatableWithFallback("pavelet.gui.palette.pick.tooltip", "Browse and pick a block visually from modal")));
             screen.addRenderableWidgetHelper(pickBtn);
             screen.paletteIconSlots.add(new PaletteIconSlot(pIndex, pickBtn));
 
@@ -177,7 +178,7 @@ public final class PaletteRowRenderer {
                 }
             }).tooltip(Tooltip.create((readOnly && lockedTooltip != null)
                     ? lockedTooltip
-                    : Component.literal("Placement Zone: CORE (center road), EDGE (shoulders), BORDER (outer edge), or ANY (everywhere). Click to cycle.")))
+                    : Component.translatableWithFallback("pavelet.gui.palette.zone.tooltip", "Placement Zone: CORE (center road), EDGE (shoulders), BORDER (outer edge), or ANY (everywhere). Click to cycle.")))
                     .bounds(rightX + blockBoxW + pickBtnW + weightW + 9, palY, zoneW, 16).build();
             zoneBtn.active = !readOnly;
             screen.addRenderableWidgetHelper(zoneBtn);
@@ -190,7 +191,7 @@ public final class PaletteRowRenderer {
                         screen.activePresetEdited = true;
                         screen.refreshScreen();
                     }
-                }).tooltip(Tooltip.create(Component.literal("Remove this block from the palette.")))
+                }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.gui.palette.remove.tooltip", "Remove this block from the palette.")))
                         .bounds(rightX + blockBoxW + pickBtnW + weightW + zoneW + 12, palY, 18, 16).build());
             }
 
@@ -203,7 +204,7 @@ public final class PaletteRowRenderer {
                     screen.palettePageOffset--;
                     screen.refreshScreen();
                 }
-            }).tooltip(Tooltip.create(Component.literal("Previous palette rows page")))
+            }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.gui.palette.prev_page", "Previous palette rows page")))
                     .bounds(rightX, palY + 2, 28, 16).build());
 
             screen.addRenderableWidgetHelper(Button.builder(Component.literal("▼"), b -> {
@@ -211,7 +212,7 @@ public final class PaletteRowRenderer {
                     screen.palettePageOffset++;
                     screen.refreshScreen();
                 }
-            }).tooltip(Tooltip.create(Component.literal("Next palette rows page")))
+            }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.gui.palette.next_page", "Next palette rows page")))
                     .bounds(rightX + 32, palY + 2, 28, 16).build());
         }
     }
@@ -222,25 +223,26 @@ public final class PaletteRowRenderer {
      */
     public static Component formatWeightTooltip(List<PaletteEntry> palette, int index) {
         if (palette == null || index < 0 || index >= palette.size()) {
-            return Component.literal("Relative spawn weight/frequency for this block (1 to 100).");
+            return Component.translatableWithFallback("pavelet.gui.palette.weight.fallback", "Relative spawn weight/frequency for this block (1 to 100).");
         }
         PaletteEntry target = palette.get(index);
         if (target == null) {
-            return Component.literal("Relative spawn weight/frequency for this block (1 to 100).");
+            return Component.translatableWithFallback("pavelet.gui.palette.weight.fallback", "Relative spawn weight/frequency for this block (1 to 100).");
         }
-        double sharePct = computeZoneEffectiveSharePercent(palette, index);
+        String weightStr = String.format(Locale.ROOT, "%.0f", target.weight());
+        String shareStr = String.format(Locale.ROOT, "%.0f", computeZoneEffectiveSharePercent(palette, index));
         if (target.zone() == PlacementZone.ANY) {
-            return Component.literal(String.format(
-                    Locale.ROOT,
-                    "Weight: %.0f (~%.0f%% overall across all zones). Drag to adjust (1 to 100).",
-                    target.weight(), sharePct
-            ));
+            return Component.translatableWithFallback(
+                    "pavelet.gui.palette.weight.any",
+                    "Weight: %s (~%s%% overall across all zones). Drag to adjust (1 to 100).",
+                    weightStr, shareStr
+            );
         }
-        return Component.literal(String.format(
-                Locale.ROOT,
-                "Weight: %.0f (~%.0f%% share in %s zone). Drag to adjust (1 to 100).",
-                target.weight(), sharePct, target.zone().name()
-        ));
+        return Component.translatableWithFallback(
+                "pavelet.gui.palette.weight.zone",
+                "Weight: %s (~%s%% share in %s zone). Drag to adjust (1 to 100).",
+                weightStr, shareStr, target.zone().name()
+        );
     }
 
     /**

@@ -93,7 +93,7 @@ public class PaveletPresetScreen extends Screen {
     boolean cfgAllowCustomPlayerPresets;
 
     public PaveletPresetScreen(Screen parent) {
-        super(Component.literal("Pavelet Configuration"));
+        super(Component.translatableWithFallback("pavelet.config.title", "Pavelet Configuration"));
         this.parent = parent;
         loadConfigState();
         refreshPresetList();
@@ -301,17 +301,17 @@ public class PaveletPresetScreen extends Screen {
         this.clearWidgets();
         this.paletteIconSlots.clear();
 
-        String statusBadge;
+        Component statusBadge;
         if (this.minecraft == null || this.minecraft.level == null) {
-            statusBadge = " §7[§bLocal Config§7]";
+            statusBadge = Component.translatableWithFallback("pavelet.gui.badge.local_config", " §7[§bLocal Config§7]");
         } else if (PaveletServerState.isBlueprintMode()) {
             statusBadge = PaveletConfig.getInstance().enableBlueprintAutoPick
-                    ? " §7[§eBlueprint • Auto-Pick§7]"
-                    : " §7[§aBlueprint • Visual Only§7]";
+                    ? Component.translatableWithFallback("pavelet.gui.badge.blueprint_autopick", " §7[§eBlueprint • Auto-Pick§7]")
+                    : Component.translatableWithFallback("pavelet.gui.badge.blueprint_visual", " §7[§aBlueprint • Visual Only§7]");
         } else if (this.minecraft.player != null && PaveletServerState.isVisualBlueprintOnly(this.minecraft.player)) {
-            statusBadge = " §7[§eServer • Visual Blueprint§7]";
+            statusBadge = Component.translatableWithFallback("pavelet.gui.badge.server_visual", " §7[§eServer • Visual Blueprint§7]");
         } else {
-            statusBadge = " §7[§aServer Active§7]";
+            statusBadge = Component.translatableWithFallback("pavelet.gui.badge.server_active", " §7[§aServer Active§7]");
         }
         Component titleComp = Component.translatable("pavelet.config.title").append(statusBadge);
         int titleW = this.font.width(titleComp);
@@ -343,7 +343,9 @@ public class PaveletPresetScreen extends Screen {
             if (activeTab == 0) commitCurrentDraftToMemory();
             activeTab = 2;
             this.rebuildWidgets();
-        }).tooltip(Tooltip.create(Component.literal("Configure survival material costs, tool durability, generation speed, and path limits.")))
+        }).tooltip(Tooltip.create(Component.translatableWithFallback(
+                "pavelet.config.category.gameplay_server.tooltip",
+                "Configure survival material costs, tool durability, generation speed, and path limits.")))
                 .bounds(startTabX + (tabW + 4) * 2, tabY, tabW, 18).build());
 
         this.addRenderableWidget(Button.builder(
@@ -351,7 +353,9 @@ public class PaveletPresetScreen extends Screen {
             if (activeTab == 0) commitCurrentDraftToMemory();
             activeTab = 3;
             this.rebuildWidgets();
-        }).tooltip(Tooltip.create(Component.literal("View live survival material checklist, stack counts, and deficit status.")))
+        }).tooltip(Tooltip.create(Component.translatableWithFallback(
+                "pavelet.config.category.materials.tooltip",
+                "View live survival material checklist, stack counts, and deficit status.")))
                 .bounds(startTabX + (tabW + 4) * 3, tabY, tabW, 18).build());
 
         switch (activeTab) {
@@ -366,19 +370,25 @@ public class PaveletPresetScreen extends Screen {
         int bottomY = this.height - 24;
         int bottomBtnW = Math.max(85, Math.min(120, this.width / 4));
 
-        this.addRenderableWidget(Button.builder(Component.literal("Save & Apply"), b -> {
+        this.addRenderableWidget(Button.builder(
+                Component.translatableWithFallback("pavelet.gui.btn.save_apply", "Save & Apply"), b -> {
             PaveletScreenSaveHelper.saveAllSettings(this);
             if (this.minecraft != null && this.minecraft.gui != null) {
                 this.minecraft.gui.setScreen(this.parent);
             }
-        }).tooltip(Tooltip.create(Component.literal("Save all configuration and preset changes to disk and apply immediately.")))
+        }).tooltip(Tooltip.create(Component.translatableWithFallback(
+                "pavelet.gui.btn.save_apply.tooltip",
+                "Save all configuration and preset changes to disk and apply immediately.")))
                 .bounds(this.width / 2 - bottomBtnW - 6, bottomY, bottomBtnW, 18).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> {
+        this.addRenderableWidget(Button.builder(
+                Component.translatableWithFallback("pavelet.gui.btn.cancel", "Cancel"), b -> {
             if (this.minecraft != null && this.minecraft.gui != null) {
                 this.minecraft.gui.setScreen(this.parent);
             }
-        }).tooltip(Tooltip.create(Component.literal("Discard all unsaved changes and return to previous screen.")))
+        }).tooltip(Tooltip.create(Component.translatableWithFallback(
+                "pavelet.gui.btn.cancel.tooltip",
+                "Discard all unsaved changes and return to previous screen.")))
                 .bounds(this.width / 2 + 6, bottomY, bottomBtnW, 18).build());
 
         // Subtle optional Ko-fi support link in the bottom-right corner (auto-compacts or hides on narrow widths)

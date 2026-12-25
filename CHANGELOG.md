@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-beta.4+26.2] - 2026-12-25
+
+Direct in-game menu access without Mod Menu, zero-packet Blueprint client commands, accidental-build protection, onboarding hints, and full English/Indonesian GUI localization.
+
+### Added
+- **In-Game Menu Shortcut (`/pvl menu` & `K` Keybind)**: Added the `Open Pavelet Menu` keybind (default `K`, works in all gamemodes) and `/pvl menu` (`/pavelet menu`) command so players can open the configuration and preset screen directly without installing Mod Menu.
+- **Blueprint Mode Client Commands & `/pvl help`**: Added zero-packet client-side commands (`/pvl`, `toggle`, `on`, `off`, `clear`, `undo`, `redo`, `preset`, `radius`, `tool`, `status`, `config`, `help`, `menu`) when connected to vanilla or non-Pavelet servers, plus `/pvl help` with a clickable `[⚙ Open Menu]` button on both Pavelet and vanilla servers.
+- **2-Step Auto-Build Confirmation (`confirmBeforeBuild`)**: Added a client-side `Confirm Before Build` toggle in the Visual & Controls tab (default `ON`). Pressing `Shift + Right Click` to auto-build now requires a second press within 3 seconds on the same route, reducing accidental builds when aiming for air undo. Blueprint stencil locking stays single-click, `/pvl confirm` remains immediate, and active-build overrides bypass the client step to use the server's 5-second override prompt.
+- **Bound Tool Tooltip & Action Bar Hints**: Added a compact status and control line to the bound tool's item tooltip (`ON`/`OFF`, `Shift + LMB`, and the menu keybind or `/pvl menu`), along with short Action Bar plotting and ready-to-build hints.
+- **Live Weight Share Tooltips**: Palette weight sliders now show each block's approximate share percentage in its target placement zone (`CORE`, `EDGE`, `BORDER`, or overall for `ANY`) and update live across all rows when weights or zones change.
+
+### Changed
+- **Full GUI Localization (English & Indonesian)**: Localized the remaining configuration screen labels, tooltips, status badges, confirmation dialogs, Material Checklist columns, and Block Picker modal across both `en_us` and `id_id`.
+- **Vanilla Server Gameplay Tab Handling**: Separated vanilla remote servers (Blueprint Mode) from Pavelet servers in the Gameplay & Server tab, showing an accurate Blueprint banner while keeping auto-build-only server rules inactive and local Blueprint geometry limits (`Max Segment Length`, `Max Total Path Length`, and `Protect Core Zone`) editable.
+
 ## [1.0.0-beta.3+26.2] - 2026-12-25
 
 Smoother biome blending across all built-in presets, two new biome presets (Taiga and Snowy), snow block protection, and Ko-fi support links.
@@ -53,7 +68,8 @@ Initial public beta release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=
 - **Native 4-Tab In-Game GUI & Block Picker**: Mod Menu configuration screen (`Path Presets`, `Visual & Controls`, `Gameplay & Server Defaults`, `Materials`) with in-memory drafts (`Save & Apply` / `Cancel`), 4 built-in presets, a searchable 36-slot visual Block Picker, and remote-server read-only locks.
 - **Server Administration, Permissions & Localization**: `config/pavelet.json`, `/pavelet reload`, optional Fabric Permissions API (`pavelet.use`, `pavelet.waypoint.use`, `pavelet.admin`), `PaveletBlockEditCallback` API for land-claim mods, and English (`en_us`) + Indonesian (`id_id`) translations.
 
-[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.3+26.2...HEAD
+[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.4+26.2...HEAD
+[1.0.0-beta.4+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.3+26.2...v1.0.0-beta.4+26.2
 [1.0.0-beta.3+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.2+26.2...v1.0.0-beta.3+26.2
 [1.0.0-beta.2+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.1+26.2...v1.0.0-beta.2+26.2
 [1.0.0-beta.1+26.2]: https://github.com/zennixze/Pavelet/releases/tag/v1.0.0-beta.1+26.2

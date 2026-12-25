@@ -19,7 +19,7 @@ import java.util.List;
 import static com.pavelet.gametest.GameTestSupport.*;
 
 /**
- * Automates Session A (S-01 to S-03) from MANUAL_QA_TEST_CASES.md:
+ * Automates Session A (GUI scenarios S-01 to S-03):
  * - Main Menu [Local Config] badge & Materials tab out-of-world guard
  * - In-memory draft discard via Cancel vs disk persistence via Save & Apply
  * - Tab 1 Presets (+ New, Copy, built-in Reset, custom Delete + ConfirmScreen, Tag cycle)
