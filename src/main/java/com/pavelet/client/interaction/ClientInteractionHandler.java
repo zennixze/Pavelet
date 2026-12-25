@@ -57,7 +57,58 @@ public final class ClientInteractionHandler {
     private static long lastToggleTimestamp = 0L;
     private static final long TOGGLE_COOLDOWN_MS = 300L;
     private static long lastConfirmTimestamp = 0L;
-    private static final long CONFIRM_DEBOUNCE_MS = 400L;
+    private static final long CONFIRM_DEBOUNCE_MS = 200L;
+    public static final long BUILD_CONFIRM_WINDOW_MS = 3000L;
+    private static volatile long pendingBuildConfirmExpiryMs = 0L;
+    private static volatile int pendingBuildConfirmFingerprint = 0;
+
+    /**
+     * Clears any armed 2-step Shift+RMB build confirmation state.
+     */
+    public static void resetPendingBuildConfirm() {
+        pendingBuildConfirmExpiryMs = 0L;
+        pendingBuildConfirmFingerprint = 0;
+    }
+
+    /**
+     * Computes a route fingerprint so modifying waypoints, preset, or radius invalidates any armed confirmation.
+     */
+    public static int computeBuildConfirmFingerprint(List<BlockPos> waypoints, Identifier presetId, int radius) {
+        return java.util.Objects.hash(waypoints, presetId, radius);
+    }
+
+    /**
+     * Evaluates the 2-step Shift+RMB build confirmation state machine (convenience overload with no active build).
+     */
+    public static boolean consumeOrArmBuildConfirm(boolean confirmBeforeBuild, int routeFingerprint, long nowMs) {
+        return consumeOrArmBuildConfirm(confirmBeforeBuild, false, routeFingerprint, nowMs);
+    }
+
+    /**
+     * Evaluates the 2-step Shift+RMB build confirmation state machine.
+     * Bypasses client confirmation when {@code confirmBeforeBuild} is false or when another build task is already
+     * active (the server's dedicated 5-second two-step override prompt handles active-build cancellation directly).
+     * Returns true when construction should proceed immediately; returns false on the first press
+     * while arming the 3-second confirmation window.
+     */
+    public static boolean consumeOrArmBuildConfirm(
+            boolean confirmBeforeBuild,
+            boolean hasActiveBuild,
+            int routeFingerprint,
+            long nowMs
+    ) {
+        if (!confirmBeforeBuild || hasActiveBuild) {
+            resetPendingBuildConfirm();
+            return true;
+        }
+        if (pendingBuildConfirmExpiryMs > nowMs && pendingBuildConfirmFingerprint == routeFingerprint) {
+            resetPendingBuildConfirm();
+            return true;
+        }
+        pendingBuildConfirmFingerprint = routeFingerprint;
+        pendingBuildConfirmExpiryMs = nowMs + BUILD_CONFIRM_WINDOW_MS;
+        return false;
+    }
 
     /**
      * Evaluates whether client-side Pavelet interactions are permitted for the given gamemode and server mode.
@@ -95,6 +146,7 @@ public final class ClientInteractionHandler {
         PlayerPaveletData data = getPlayerData(player);
         boolean newEnabled = !data.enabled();
         setPlayerData(player, data.withEnabled(newEnabled));
+        resetPendingBuildConfirm();
         if (player != null) {
             PaveletHudOverlay.showModeToggle(player, newEnabled);
         }
@@ -199,10 +251,33 @@ public final class ClientInteractionHandler {
 
             if (isServerSupported && !visualOnlyMode) {
                 if (session.size() < 2) {
+                    resetPendingBuildConfirm();
                     PaveletHudOverlay.showErrorMessage(localPlayer, Component.literal("§c[Pavelet] Need at least 2 waypoints to confirm path!"));
                 } else {
-                    // Let server validate materials/durability/override before playing confirmation chime & message
-                    ClientPlayNetworking.send(WaypointActionPayload.confirm());
+                    PaveletConfig localCfg = PaveletConfig.getInstance();
+                    PaveletConfig effectiveCfg = PaveletServerState.getEffectiveConfig();
+                    int effectiveRadius = data.radiusOverride() > 0 ? data.radiusOverride() : effectiveCfg.defaultRadius;
+                    int routeFingerprint = computeBuildConfirmFingerprint(session.getWaypoints(), data.activePreset(), effectiveRadius);
+                    boolean hasActiveBuild = com.pavelet.client.session.ClientActiveBuildState.getInstance().isActive()
+                            || com.pavelet.client.hud.PaveletContextualHud.isBuildInProgress();
+                    if (consumeOrArmBuildConfirm(localCfg.confirmBeforeBuild, hasActiveBuild, routeFingerprint, now)) {
+                        // Let server validate materials/durability/override before playing confirmation chime & message
+                        ClientPlayNetworking.send(WaypointActionPayload.confirm());
+                    } else {
+                        var activePreset = com.pavelet.data.preset.PathPresetManager.getClientPreset(data.activePreset());
+                        String presetName = PaveletHudOverlay.resolvePresetDisplayName(activePreset, data.activePreset());
+                        int blockCount = session.getOrComputePlannedStates(world, activePreset, effectiveRadius).size();
+                        localPlayer.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.1f);
+                        Component confirmPrompt = Component.translatableWithFallback(
+                                "pavelet.hud.confirm_build_prompt",
+                                "§7[§6Pavelet§7] §eConfirm build? §fShift+RMB §eagain within 3s §7(%d blocks, %s)",
+                                blockCount, presetName);
+                        if (PaveletHudOverlay.isActionBarFeedbackEnabled()) {
+                            PaveletHudOverlay.showActionBar(localPlayer, confirmPrompt);
+                        } else {
+                            localPlayer.sendSystemMessage(confirmPrompt);
+                        }
+                    }
                 }
             } else {
                 // Visual Blueprint Mode (non-Pavelet server or server with allowSurvivalAutoBuild=false):
@@ -273,6 +348,7 @@ public final class ClientInteractionHandler {
             }
 
             session.addWaypoint(targetPos);
+            resetPendingBuildConfirm();
             if (isServerSupported) {
                 ClientPlayNetworking.send(WaypointActionPayload.add(targetPos));
             }
@@ -309,6 +385,7 @@ public final class ClientInteractionHandler {
             }
             ClientWaypointSession session = ClientWaypointSession.getInstance();
             var undone = session.undoWaypoint();
+            resetPendingBuildConfirm();
             if (undone.isPresent()) {
                 if (ClientPlayNetworking.canSend(WaypointActionPayload.TYPE)) {
                     ClientPlayNetworking.send(WaypointActionPayload.undo());
@@ -387,6 +464,7 @@ public final class ClientInteractionHandler {
 
     public static void resetClientData() {
         clientPlayerData = PlayerPaveletData.createDefault();
+        resetPendingBuildConfirm();
     }
 
     public static void refreshFromConfig() {

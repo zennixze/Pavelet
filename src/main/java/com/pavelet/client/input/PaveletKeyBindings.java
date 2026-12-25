@@ -41,8 +41,10 @@ public final class PaveletKeyBindings {
     public static KeyMapping KEY_UNDO_WAYPOINT;
     public static KeyMapping KEY_REDO_WAYPOINT;
     public static KeyMapping KEY_CLEAR_WAYPOINTS;
+    public static KeyMapping KEY_OPEN_MENU;
 
     private static boolean initialized = false;
+    private static volatile boolean pendingOpenMenu = false;
 
     private PaveletKeyBindings() {
         // Utility class
@@ -120,11 +122,67 @@ public final class PaveletKeyBindings {
                 CATEGORY
         ));
 
+        KEY_OPEN_MENU = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.pavelet.open_menu",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_K,
+                CATEGORY
+        ));
+
         ClientTickEvents.END_CLIENT_TICK.register(PaveletKeyBindings::onClientTick);
     }
 
+    /**
+     * Schedules opening {@link com.pavelet.client.gui.PaveletPresetScreen} on the next client tick
+     * so chat-invoked commands (/pvl menu) do not get immediately closed by ChatScreen teardown.
+     */
+    public static void requestOpenMenu() {
+        pendingOpenMenu = true;
+    }
+
+    /**
+     * Clears any queued menu-open request (e.g. on world join/disconnect) so it never triggers unexpectedly.
+     */
+    public static void clearPendingOpenMenu() {
+        pendingOpenMenu = false;
+    }
+
+    /**
+     * Returns the display label of the currently bound Open Menu key (e.g. "K"), or null if unbound.
+     */
+    public static String getOpenMenuKeyLabel() {
+        if (KEY_OPEN_MENU == null || KEY_OPEN_MENU.isUnbound()) {
+            return null;
+        }
+        try {
+            String label = KEY_OPEN_MENU.getTranslatedKeyMessage().getString();
+            return (label != null && !label.isBlank()) ? label : null;
+        } catch (Throwable ignored) {
+            return "K";
+        }
+    }
+
     private static void onClientTick(Minecraft client) {
-        if (client.player == null || client.player.isSpectator()) {
+        if (client == null || client.player == null || client.level == null) {
+            pendingOpenMenu = false;
+            return;
+        }
+        if (pendingOpenMenu && client.gui != null
+                && (client.gui.screen() == null || client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+            pendingOpenMenu = false;
+            client.gui.setScreen(new com.pavelet.client.gui.PaveletPresetScreen(null));
+            return;
+        }
+
+        // Open Menu keybind works in all gamemodes (including Spectator) since viewing/changing settings is read-only to the world
+        while (KEY_OPEN_MENU != null && KEY_OPEN_MENU.consumeClick()) {
+            if (client.gui != null && client.gui.screen() == null) {
+                client.gui.setScreen(new com.pavelet.client.gui.PaveletPresetScreen(null));
+                return;
+            }
+        }
+
+        if (client.player.isSpectator()) {
             return;
         }
 
@@ -169,6 +227,7 @@ public final class PaveletKeyBindings {
             }
             ClientWaypointSession session = ClientWaypointSession.getInstance();
             var undone = session.undoWaypoint();
+            ClientInteractionHandler.resetPendingBuildConfirm();
             if (undone.isPresent()) {
                 if (ClientPlayNetworking.canSend(WaypointActionPayload.TYPE)) {
                     ClientPlayNetworking.send(WaypointActionPayload.undo());
@@ -187,6 +246,7 @@ public final class PaveletKeyBindings {
             }
             ClientWaypointSession session = ClientWaypointSession.getInstance();
             var redone = session.redoWaypoint();
+            ClientInteractionHandler.resetPendingBuildConfirm();
             if (redone.isPresent()) {
                 if (ClientPlayNetworking.canSend(WaypointActionPayload.TYPE)) {
                     ClientPlayNetworking.send(WaypointActionPayload.redo());
@@ -200,6 +260,7 @@ public final class PaveletKeyBindings {
             int cleared = session.size();
             session.clear();
             PaveletServerState.setStencilLocked(false);
+            ClientInteractionHandler.resetPendingBuildConfirm();
             if (ClientPlayNetworking.canSend(WaypointActionPayload.TYPE)) {
                 ClientPlayNetworking.send(WaypointActionPayload.clear());
             }
@@ -223,6 +284,7 @@ public final class PaveletKeyBindings {
         String name = PaveletHudOverlay.resolvePresetDisplayName(preset, next);
         PaveletHudOverlay.showPresetSelected(client.player, next, name);
         ClientPresetSyncHelper.selectAndSyncPreset(client, next);
+        ClientInteractionHandler.resetPendingBuildConfirm();
     }
 
     private static void adjustRadius(Minecraft client, int direction) {
@@ -234,6 +296,7 @@ public final class PaveletKeyBindings {
 
         ClientInteractionHandler.setPlayerData(client.player, data.withRadius(newRadius));
         com.pavelet.client.session.BlueprintProgressTracker.reset();
+        ClientInteractionHandler.resetPendingBuildConfirm();
         PaveletHudOverlay.showRadiusChanged(client.player, newRadius);
 
         if (ClientPlayNetworking.canSend(AdjustRadiusPayload.TYPE)) {

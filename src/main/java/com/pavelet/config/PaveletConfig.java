@@ -45,6 +45,7 @@ public class PaveletConfig {
     public boolean interceptMouseScroll = true;
     public boolean invertScrollDirection = false;
     public boolean enableBlueprintAutoPick = false;
+    public boolean confirmBeforeBuild = true;
 
     // ==========================================
     // Common / Gameplay Defaults

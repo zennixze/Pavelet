@@ -83,6 +83,8 @@ public final class PaveletCommand {
                                         .suggests((ctx, b) -> SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), b))
                                         .executes(PaveletCommandHandlers::executeServerDefaultTool))))
                 .then(Commands.literal("status").requires(useReq).executes(PaveletCommandHandlers::executeConfig))
+                .then(Commands.literal("help").requires(rootReq).executes(PaveletCommandHandlers::executeHelp))
+                .then(Commands.literal("menu").requires(useReq).executes(PaveletCommandHandlers::executeMenu))
                 .then(Commands.literal("reload")
                         .requires(adminReq)
                         .executes(PaveletCommandHandlers::executeReload));

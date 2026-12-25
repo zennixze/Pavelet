@@ -280,6 +280,7 @@ public final class PaveletScreenSaveHelper {
         config.interceptMouseScroll = screen.cfgInterceptScroll;
         config.invertScrollDirection = screen.cfgInvertScroll;
         config.enableBlueprintAutoPick = screen.cfgEnableAutoPick;
+        config.confirmBeforeBuild = screen.cfgConfirmBeforeBuild;
 
         if (screen.cfgToolEdited && screen.cfgDefaultTool != null && !screen.cfgDefaultTool.isBlank()) {
             Identifier validToolId = resolveValidBoundTool(screen.cfgDefaultTool);
@@ -322,6 +323,7 @@ public final class PaveletScreenSaveHelper {
         }
         ClientWaypointSession.getInstance().invalidateCache();
         ClientActiveBuildState.getInstance().invalidateCache();
+        ClientInteractionHandler.resetPendingBuildConfirm();
         LOGGER.info("[Pavelet] Saved in-game configuration settings (remoteServer={}, remotePresetsLocked={}).",
                 remoteServer, remotePresetsLocked);
     }

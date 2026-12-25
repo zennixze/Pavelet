@@ -266,7 +266,7 @@ public final class PaveletContextualHud {
         int radius = data.radiusOverride() > 0 ? data.radiusOverride() : effectiveConfig.defaultRadius;
 
         String presetName = PaveletHudOverlay.resolvePresetDisplayName(preset, data.activePreset());
-        String materialStatus = getMaterialStatusText(client, data, radius, preset, isCreative, effectiveConfig);
+        String materialStatus = getMaterialStatusText(client, data, radius, preset, isCreative, effectiveConfig, isVisualBlueprint, stencilLocked, config.confirmBeforeBuild);
         if (stencilLocked && lockedProgress != null && lockedProgress.totalBlocks() > 0) {
             String progressText = BlueprintProgressTracker.formatLockedProgress(lockedProgress);
             if (isCreative || !materialStatus.contains("Need:")) {
@@ -314,20 +314,58 @@ public final class PaveletContextualHud {
         }
     }
 
+    /**
+     * Formats concise contextual onboarding hints for 0 or 1 placed waypoints so new players discover controls
+     * without overflowing the Action Bar at GUI Scale 3.
+     */
+    public static String formatPlottingOnboardingHint(int waypointCount, boolean isCreative) {
+        if (waypointCount <= 0) {
+            return Component.translatableWithFallback(
+                    "pavelet.hud.hint_plot_start",
+                    "§7RMB: §fAdd Point §7• §fShift+Scroll§7: Preset"
+            ).getString();
+        }
+        String prefix = isCreative ? "§b✨ Creative §7• " : "";
+        return prefix + Component.translatableWithFallback(
+                "pavelet.hud.hint_plot_more",
+                "§7Waypoints: §e1 §7(RMB: Add 1+ more)"
+        ).getString();
+    }
+
+    /**
+     * Formats the final action hint appended when a route (>= 2 waypoints) is ready to build or lock.
+     */
+    public static String formatReadyActionHint(boolean isVisualBlueprint, boolean stencilLocked, boolean confirmBeforeBuild) {
+        if (stencilLocked) {
+            return "";
+        }
+        if (isVisualBlueprint) {
+            return Component.translatableWithFallback("pavelet.hud.hint_lock", " §7• §fShift+RMB§7: Lock").getString();
+        }
+        return confirmBeforeBuild
+                ? Component.translatableWithFallback("pavelet.hud.hint_build_2x", " §7• §f2x Shift+RMB§7: Build").getString()
+                : Component.translatableWithFallback("pavelet.hud.hint_build", " §7• §fShift+RMB§7: Build").getString();
+    }
+
     private static String getMaterialStatusText(
             Minecraft client,
             PlayerPaveletData data,
             int radius,
             PathPreset preset,
             boolean isCreative,
-            PaveletConfig effectiveConfig
+            PaveletConfig effectiveConfig,
+            boolean isVisualBlueprint,
+            boolean stencilLocked,
+            boolean confirmBeforeBuild
     ) {
-        if (isCreative) return "§b✨ Creative Mode";
-
         ClientWaypointSession session = ClientWaypointSession.getInstance();
         int waypointCount = session.size();
         if (waypointCount < 2) {
-            return String.format("§7Waypoints: §e%d placed", waypointCount);
+            return formatPlottingOnboardingHint(waypointCount, isCreative);
+        }
+
+        if (isCreative) {
+            return "§b✨ Creative Mode" + formatReadyActionHint(isVisualBlueprint, stencilLocked, confirmBeforeBuild);
         }
 
         Identifier presetId = preset != null ? preset.id() : null;
@@ -337,7 +375,10 @@ public final class PaveletContextualHud {
                 effectiveConfig.consumeToolDurability,
                 effectiveConfig.requireCorrectToolType,
                 effectiveConfig.protectCoreZone,
-                data.boundTool()
+                data.boundTool(),
+                isVisualBlueprint,
+                stencilLocked,
+                confirmBeforeBuild
         );
         long now = System.currentTimeMillis();
 
@@ -369,7 +410,12 @@ public final class PaveletContextualHud {
                 preset,
                 false
         );
-        cachedMaterialStatus = formatWaypointSummary(summary);
+        String baseSummary = formatWaypointSummary(summary);
+        if (summary != null && summary.totalBlocks() > 0 && summary.isSufficient()) {
+            cachedMaterialStatus = baseSummary + formatReadyActionHint(isVisualBlueprint, stencilLocked, confirmBeforeBuild);
+        } else {
+            cachedMaterialStatus = baseSummary;
+        }
         return cachedMaterialStatus;
     }
 
