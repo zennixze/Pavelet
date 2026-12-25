@@ -101,6 +101,8 @@ class PaveletCommandTest {
         assertThat(paveletNode.getChild("clear")).isNotNull();
         assertThat(paveletNode.getChild("config")).isNotNull();
         assertThat(paveletNode.getChild("status")).isNotNull();
+        assertThat(paveletNode.getChild("help")).isNotNull();
+        assertThat(paveletNode.getChild("menu")).isNotNull();
         assertThat(paveletNode.getChild("reload")).isNotNull();
     }
 
@@ -161,6 +163,10 @@ class PaveletCommandTest {
         assertThat(dispatcher.parse("pavelet clear", adminSource).getExceptions()).isEmpty();
         assertThat(dispatcher.parse("pavelet config", adminSource).getExceptions()).isEmpty();
         assertThat(dispatcher.parse("pavelet status", adminSource).getExceptions()).isEmpty();
+        assertThat(dispatcher.parse("pavelet help", adminSource).getExceptions()).isEmpty();
+        assertThat(dispatcher.parse("pvl help", userSource).getExceptions()).isEmpty();
+        assertThat(dispatcher.parse("pavelet menu", adminSource).getExceptions()).isEmpty();
+        assertThat(dispatcher.parse("pvl menu", userSource).getExceptions()).isEmpty();
         assertThat(dispatcher.parse("pavelet reload", adminSource).getExceptions()).isEmpty();
     }
 
@@ -202,6 +208,12 @@ class PaveletCommandTest {
 
         int configResult = dispatcher.execute("pavelet config", adminSource);
         assertThat(configResult).isEqualTo(0);
+
+        int helpResult = dispatcher.execute("pavelet help", adminSource);
+        assertThat(helpResult).isEqualTo(1);
+
+        int menuResult = dispatcher.execute("pavelet menu", adminSource);
+        assertThat(menuResult).isEqualTo(1);
     }
 
     @Test

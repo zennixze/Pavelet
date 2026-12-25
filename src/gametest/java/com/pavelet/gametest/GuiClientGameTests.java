@@ -225,6 +225,7 @@ public final class GuiClientGameTests {
         assertTrue(screenContainsText(context, "Contextual HUD: ON"), "Contextual HUD should start ON");
         assertTrue(screenContainsText(context, "Action Bar Feedback: ON"), "Action Bar Feedback should start ON");
         assertTrue(screenContainsText(context, "Blueprint Auto-Pick: OFF"), "Blueprint Auto-Pick must default to OFF");
+        assertTrue(screenContainsText(context, "Confirm Before Build: ON"), "Confirm Before Build must default to ON");
 
         // Cycle Ghost Style: Textured -> Tinted -> Wireframe (disables Opacity slider) -> Textured (re-enables)
         clickButtonContaining(context, "Ghost Style:");

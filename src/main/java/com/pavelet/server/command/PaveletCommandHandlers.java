@@ -21,7 +21,11 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -314,6 +318,55 @@ final class PaveletCommandHandlers {
         String msg = String.format("§6=== Pavelet Status ===\n§7Enabled: %s\n§7Active Preset: §e%s\n§7Path Radius: §e%d\n§7Bound Tool: §e%s\n§7Active Waypoints: §e%d",
                 d.enabled() ? "§aON" : "§cOFF", d.activePreset(), d.radiusOverride(), d.boundTool(), s.size());
         context.getSource().sendSuccess(() -> Component.literal(msg), false);
+        return 1;
+    }
+
+    static int executeHelp(CommandContext<CommandSourceStack> context) {
+        ServerPlayer player = context.getSource().getPlayer();
+        boolean hasPaveletClient = player != null
+                && ServerPlayNetworking.canSend(player, SyncServerConfigPayload.TYPE);
+        Component helpMsg = buildServerHelpMessage(hasPaveletClient);
+        context.getSource().sendSuccess(() -> helpMsg, false);
+        return 1;
+    }
+
+    static Component buildServerHelpMessage(boolean hasPaveletClient) {
+        MutableComponent root = Component.translatableWithFallback(
+                "pavelet.help.header",
+                "§6=== Pavelet Quick Guide ===\n");
+        root.append(Component.translatableWithFallback(
+                "pavelet.help.controls",
+                "§eControls: §fShift+LMB §7Toggle | §fRMB §7Add Point | §fShift+RMB §7Build/Lock | §fShift+RMB (Air) §7Undo\n"));
+        root.append(Component.translatableWithFallback(
+                "pavelet.help.scroll",
+                "§eQuick Adjust: §fShift+Scroll §7Preset | §fR+Scroll §7Width (1-5) | §f[%s] §7Open Menu\n",
+                "K"));
+        root.append(Component.translatableWithFallback(
+                "pavelet.help.commands",
+                "§eCommands: §f/pvl toggle|preset|radius|tool|confirm|cancel|undo|redo|clear|status|menu\n"));
+        if (hasPaveletClient) {
+            Component openMenuBtn = Component.translatableWithFallback("pavelet.help.open_menu_btn", "§b[⚙ Open Menu]")
+                    .withStyle(Style.EMPTY
+                            .withClickEvent(new ClickEvent.RunCommand("/pvl menu"))
+                            .withHoverEvent(new HoverEvent.ShowText(
+                                    Component.translatableWithFallback(
+                                            "pavelet.help.open_menu_hover",
+                                            "§7Click to open Pavelet Configuration & Presets"))));
+            root.append(Component.literal("  ")).append(openMenuBtn);
+        } else {
+            root.append(Component.translatableWithFallback(
+                    "pavelet.help.vanilla_client_note",
+                    "§7Tip: Install the Pavelet client mod for live 3D previews, scroll controls, and the in-game menu."));
+        }
+        return root;
+    }
+
+    static int executeMenu(CommandContext<CommandSourceStack> context) {
+        // Modded clients intercept /pvl menu locally before sending a packet; reaching the server means
+        // the caller is either a vanilla client without Pavelet installed or the server console.
+        context.getSource().sendSuccess(() -> Component.translatableWithFallback(
+                "pavelet.help.menu_requires_client",
+                "§e[Pavelet] The in-game configuration menu requires the Pavelet client mod. Use /pvl help for server commands."), false);
         return 1;
     }
 

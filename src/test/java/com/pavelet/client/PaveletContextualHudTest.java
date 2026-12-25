@@ -196,4 +196,56 @@ class PaveletContextualHudTest {
         assertThat(PaveletContextualHud.formatTargetBlockHint(new net.minecraft.world.SimpleContainer(36), grass, dirtPath))
                 .contains("(Need Shovel)");
     }
+
+    @Test
+    @DisplayName("Onboarding plotting hints, ready action hints, bound tool tooltip, and palette share tooltip format cleanly")
+    void testOnboardingHintsTooltipAndPaletteShare() {
+        assertThat(PaveletContextualHud.formatPlottingOnboardingHint(0, false))
+                .contains("RMB").contains("Shift+Scroll");
+        assertThat(PaveletContextualHud.formatPlottingOnboardingHint(1, true))
+                .contains("Creative").contains("1");
+
+        assertThat(PaveletContextualHud.formatReadyActionHint(false, false, true)).contains("2x Shift+RMB");
+        assertThat(PaveletContextualHud.formatReadyActionHint(false, false, false)).contains("Shift+RMB").doesNotContain("2x");
+        assertThat(PaveletContextualHud.formatReadyActionHint(true, false, true)).contains("Lock");
+        assertThat(PaveletContextualHud.formatReadyActionHint(true, true, true)).isEmpty();
+
+        // Bound tool tooltip appends 1 line for bound tool and skips unrelated items
+        var dataOff = com.pavelet.data.attachment.PlayerPaveletData.DEFAULT;
+        var dataOn = dataOff.withEnabled(true);
+        java.util.List<net.minecraft.network.chat.Component> shovelLines = new java.util.ArrayList<>();
+        com.pavelet.client.hud.PaveletTooltipHandler.appendBoundToolTooltip(
+                new net.minecraft.world.item.ItemStack(Items.WOODEN_SHOVEL), dataOff, "K", shovelLines);
+        assertThat(shovelLines).hasSize(1);
+        assertThat(shovelLines.get(0).getString()).contains("OFF").contains("[K]: Menu");
+
+        java.util.List<net.minecraft.network.chat.Component> shovelOnLines = new java.util.ArrayList<>();
+        com.pavelet.client.hud.PaveletTooltipHandler.appendBoundToolTooltip(
+                new net.minecraft.world.item.ItemStack(Items.WOODEN_SHOVEL), dataOn, null, shovelOnLines);
+        assertThat(shovelOnLines).hasSize(1);
+        assertThat(shovelOnLines.get(0).getString())
+                .contains("ON")
+                .contains("/pvl menu")
+                .doesNotContain("/pvl menu: Menu");
+
+        java.util.List<net.minecraft.network.chat.Component> unrelatedLines = new java.util.ArrayList<>();
+        com.pavelet.client.hud.PaveletTooltipHandler.appendBoundToolTooltip(
+                new net.minecraft.world.item.ItemStack(Items.DIAMOND_PICKAXE), dataOn, "K", unrelatedLines);
+        assertThat(unrelatedLines).isEmpty();
+
+        // Palette weight share tooltip reflects smooth radial proportions and updates accurately when sibling entries change
+        var palette = new java.util.ArrayList<>(com.pavelet.data.preset.PathPresetManager.FALLBACK_PRESET.palette());
+        double coreShareBefore = com.pavelet.client.gui.PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, 0);
+        double borderShare = com.pavelet.client.gui.PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, palette.size() - 1);
+        assertThat(coreShareBefore).isBetween(70.0, 78.0);
+        assertThat(borderShare).isGreaterThan(50.0);
+        assertThat(com.pavelet.client.gui.PaletteRowRenderer.formatWeightTooltip(palette, 0).getString())
+                .contains("CORE").contains("%");
+
+        // Changing a sibling entry's zone/weight immediately shifts row 0's recalculated share
+        var row1 = palette.get(1);
+        palette.set(1, new com.pavelet.data.preset.PaletteEntry(row1.blockId(), 100.0, com.pavelet.data.preset.PlacementZone.CORE));
+        double coreShareAfter = com.pavelet.client.gui.PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, 0);
+        assertThat(coreShareAfter).isLessThan(coreShareBefore);
+    }
 }

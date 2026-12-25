@@ -93,18 +93,19 @@ public final class PaveletVisualsTabHelper {
         }).tooltip(Tooltip.create(Component.translatable("pavelet.config.showDynamicGhostLine.desc")))
                 .bounds(col1X, y, colW, 18).build());
 
-        screen.addRenderableWidgetHelper(Button.builder(Component.literal("Co-Op Previews: " + (screen.cfgShowCoopPreviews ? "ON" : "OFF")), b -> {
+        screen.addRenderableWidgetHelper(Button.builder(
+                Component.translatableWithFallback("pavelet.config.showCoopPreviews", "Co-Op Previews").append(": " + (screen.cfgShowCoopPreviews ? "ON" : "OFF")), b -> {
             screen.cfgShowCoopPreviews = !screen.cfgShowCoopPreviews;
-            b.setMessage(Component.literal("Co-Op Previews: " + (screen.cfgShowCoopPreviews ? "ON" : "OFF")));
-        }).tooltip(Tooltip.create(Component.literal("Show waypoint lines and previews of nearby team builders in multiplayer.")))
+            b.setMessage(Component.translatableWithFallback("pavelet.config.showCoopPreviews", "Co-Op Previews").append(": " + (screen.cfgShowCoopPreviews ? "ON" : "OFF")));
+        }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.config.showCoopPreviews.desc", "Show waypoint lines and previews of nearby team builders in multiplayer.")))
                 .bounds(col2X, y, colW, 18).build());
 
         // Row 4: Contextual HUD (Left) & Action Bar Feedback (Right)
         y += 21;
         screen.addRenderableWidgetHelper(Button.builder(
-                Component.literal("Contextual HUD: " + (screen.cfgShowContextualHud ? "ON" : "OFF")), b -> {
+                Component.translatableWithFallback("pavelet.config.showContextualHudShort", "Contextual HUD").append(": " + (screen.cfgShowContextualHud ? "ON" : "OFF")), b -> {
             screen.cfgShowContextualHud = !screen.cfgShowContextualHud;
-            b.setMessage(Component.literal("Contextual HUD: " + (screen.cfgShowContextualHud ? "ON" : "OFF")));
+            b.setMessage(Component.translatableWithFallback("pavelet.config.showContextualHudShort", "Contextual HUD").append(": " + (screen.cfgShowContextualHud ? "ON" : "OFF")));
         }).tooltip(Tooltip.create(Component.translatable("pavelet.config.showContextualHud.desc")))
                 .bounds(col1X, y, colW, 18).build());
 
@@ -131,7 +132,7 @@ public final class PaveletVisualsTabHelper {
         }).tooltip(Tooltip.create(Component.translatable("pavelet.config.invertScrollDirection.desc")))
                 .bounds(col2X, y, colW, 18).build());
 
-        // Row 6: Smart Hotbar Auto-Pick (Left) & Configure Key Binds (Right)
+        // Row 6: Smart Hotbar Auto-Pick (Left) & Confirm Before Build (Right)
         y += 21;
         screen.addRenderableWidgetHelper(Button.builder(
                 Component.translatable("pavelet.config.enableBlueprintAutoPick").append(": " + (screen.cfgEnableAutoPick ? "ON" : "OFF")), b -> {
@@ -140,12 +141,24 @@ public final class PaveletVisualsTabHelper {
         }).tooltip(Tooltip.create(Component.translatable("pavelet.config.enableBlueprintAutoPick.desc")))
                 .bounds(col1X, y, colW, 18).build());
 
-        screen.addRenderableWidgetHelper(Button.builder(Component.literal("Configure Key Binds..."), b -> {
+        screen.addRenderableWidgetHelper(Button.builder(
+                Component.translatableWithFallback("pavelet.config.confirmBeforeBuild", "Confirm Before Build").append(": " + (screen.cfgConfirmBeforeBuild ? "ON" : "OFF")), b -> {
+            screen.cfgConfirmBeforeBuild = !screen.cfgConfirmBeforeBuild;
+            b.setMessage(Component.translatableWithFallback("pavelet.config.confirmBeforeBuild", "Confirm Before Build").append(": " + (screen.cfgConfirmBeforeBuild ? "ON" : "OFF")));
+        }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.config.confirmBeforeBuild.desc",
+                        "Require a second Shift+RMB within 3 seconds to start auto-building, preventing accidental builds when aiming for air undo.")))
+                .bounds(col2X, y, colW, 18).build());
+
+        // Row 7: Configure Key Binds (Full Width)
+        y += 21;
+        screen.addRenderableWidgetHelper(Button.builder(
+                Component.translatableWithFallback("pavelet.config.configureKeyBinds", "Configure Key Binds..."), b -> {
             if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
                 screen.getMinecraftInstance().gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(screen, screen.getMinecraftInstance().options));
             }
-        }).tooltip(Tooltip.create(Component.literal("Open Minecraft Controls & Key Binds menu to customize all Pavelet shortcut keys.")))
-                .bounds(col2X, y, colW, 18).build());
+        }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.config.configureKeyBinds.desc",
+                        "Open Minecraft Controls & Key Binds menu to customize all Pavelet shortcut keys.")))
+                .bounds(col1X, y, totalW, 18).build());
     }
 
     private static Component formatGhostStyleButton(String style) {

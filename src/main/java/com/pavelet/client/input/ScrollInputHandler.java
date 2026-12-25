@@ -69,6 +69,7 @@ public final class ScrollInputHandler {
                 String name = com.pavelet.client.hud.PaveletHudOverlay.resolvePresetDisplayName(preset, presetId);
                 com.pavelet.client.hud.PaveletHudOverlay.showPresetSelected(client.player, presetId, name);
                 ClientPresetSyncHelper.selectAndSyncPreset(client, presetId);
+                com.pavelet.client.interaction.ClientInteractionHandler.resetPendingBuildConfirm();
             }
 
             @Override
@@ -76,6 +77,7 @@ public final class ScrollInputHandler {
                 PlayerPaveletData current = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(client.player);
                 com.pavelet.client.interaction.ClientInteractionHandler.setPlayerData(client.player, current.withRadius(radius));
                 com.pavelet.client.session.BlueprintProgressTracker.reset();
+                com.pavelet.client.interaction.ClientInteractionHandler.resetPendingBuildConfirm();
                 com.pavelet.client.hud.PaveletHudOverlay.showRadiusChanged(client.player, radius);
 
                 if (ClientPlayNetworking.canSend(AdjustRadiusPayload.TYPE)) {

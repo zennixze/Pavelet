@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -48,6 +49,7 @@ public final class PaletteRowRenderer {
         screen.paletteIconSlots.clear();
         int palY = startY;
         int maxPalRows = Math.max(1, (screen.height - palY - (screen.activePalette.size() > 1 ? 68 : 48)) / 18);
+        List<Runnable> refreshWeightTooltips = new ArrayList<>();
 
         if (screen.palettePageOffset > Math.max(0, screen.activePalette.size() - maxPalRows)) {
             screen.palettePageOffset = Math.max(0, screen.activePalette.size() - maxPalRows);
@@ -145,13 +147,17 @@ public final class PaletteRowRenderer {
                         PaletteEntry old = screen.activePalette.get(pIndex);
                         screen.activePalette.set(pIndex, new PaletteEntry(old.blockId(), newW, old.zone()));
                         screen.activePresetEdited = true;
+                        refreshWeightTooltips.forEach(Runnable::run);
                     }
                 }
             };
             wSlider.active = !readOnly;
             wSlider.setTooltip(Tooltip.create((readOnly && lockedTooltip != null)
                     ? lockedTooltip
-                    : Component.literal("Relative spawn weight/frequency for this block (1 to 100).")));
+                    : formatWeightTooltip(screen.activePalette, pIndex)));
+            if (!readOnly) {
+                refreshWeightTooltips.add(() -> wSlider.setTooltip(Tooltip.create(formatWeightTooltip(screen.activePalette, pIndex))));
+            }
             screen.addRenderableWidgetHelper(wSlider);
 
             // Zone Cycle Button
@@ -167,6 +173,7 @@ public final class PaletteRowRenderer {
                     screen.activePalette.set(pIndex, new PaletteEntry(old.blockId(), old.weight(), nextZone));
                     screen.activePresetEdited = true;
                     b.setMessage(Component.literal(nextZone.name()));
+                    refreshWeightTooltips.forEach(Runnable::run);
                 }
             }).tooltip(Tooltip.create((readOnly && lockedTooltip != null)
                     ? lockedTooltip
@@ -207,6 +214,70 @@ public final class PaletteRowRenderer {
             }).tooltip(Tooltip.create(Component.literal("Next palette rows page")))
                     .bounds(rightX + 32, palY + 2, 28, 16).build());
         }
+    }
+
+    /**
+     * Computes a human-readable tooltip showing the entry's weight and its approximate effective
+     * share within its target placement zone using {@link PlacementZone#weightMultiplier(double)}.
+     */
+    public static Component formatWeightTooltip(List<PaletteEntry> palette, int index) {
+        if (palette == null || index < 0 || index >= palette.size()) {
+            return Component.literal("Relative spawn weight/frequency for this block (1 to 100).");
+        }
+        PaletteEntry target = palette.get(index);
+        if (target == null) {
+            return Component.literal("Relative spawn weight/frequency for this block (1 to 100).");
+        }
+        double sharePct = computeZoneEffectiveSharePercent(palette, index);
+        if (target.zone() == PlacementZone.ANY) {
+            return Component.literal(String.format(
+                    Locale.ROOT,
+                    "Weight: %.0f (~%.0f%% overall across all zones). Drag to adjust (1 to 100).",
+                    target.weight(), sharePct
+            ));
+        }
+        return Component.literal(String.format(
+                Locale.ROOT,
+                "Weight: %.0f (~%.0f%% share in %s zone). Drag to adjust (1 to 100).",
+                target.weight(), sharePct, target.zone().name()
+        ));
+    }
+
+    /**
+     * Computes the approximate effective selection percentage [0, 100] of palette[index]
+     * at its zone's peak radial band (CORE=0.20, EDGE=0.68, BORDER=0.92; overall raw share for ANY).
+     */
+    public static double computeZoneEffectiveSharePercent(List<PaletteEntry> palette, int index) {
+        if (palette == null || index < 0 || index >= palette.size()) {
+            return 0.0;
+        }
+        PaletteEntry target = palette.get(index);
+        if (target == null || target.weight() <= 0.0) {
+            return 0.0;
+        }
+        if (target.zone() == PlacementZone.ANY) {
+            double totalRaw = 0.0;
+            for (PaletteEntry e : palette) {
+                if (e != null && e.weight() > 0.0) {
+                    totalRaw += e.weight();
+                }
+            }
+            return totalRaw > 0.0 ? (target.weight() / totalRaw) * 100.0 : 0.0;
+        }
+        double probeDist = switch (target.zone()) {
+            case CORE -> 0.20;
+            case EDGE -> 0.68;
+            case BORDER -> 0.92;
+            case ANY -> 0.50;
+        };
+        double targetEff = target.weight() * target.zone().weightMultiplier(probeDist);
+        double totalEff = 0.0;
+        for (PaletteEntry e : palette) {
+            if (e != null && e.weight() > 0.0 && e.zone().matches(probeDist)) {
+                totalEff += e.weight() * e.zone().weightMultiplier(probeDist);
+            }
+        }
+        return totalEff > 0.0 ? (targetEff / totalEff) * 100.0 : 0.0;
     }
 
     /**

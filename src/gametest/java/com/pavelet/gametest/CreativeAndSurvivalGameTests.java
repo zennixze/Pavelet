@@ -411,10 +411,49 @@ public final class CreativeAndSurvivalGameTests {
         });
         syncPackets(connection);
 
-        // Path 1: Rustic Dirt Path across Z = 0
+        // Verify /pvl help displays Quick Guide with clickable [Open Menu] button
+        clearClientChat(context);
+        sendClientCommand(context, "pvl help");
+        syncPackets(connection);
+        context.waitTicks(3);
+        assertTrue(chatContainsText(context, "Pavelet Quick Guide"), "/pvl help must display Quick Guide in chat");
+        assertEquals("/pvl menu", findChatClickCommand(context, "Open Menu"),
+                "/pvl help must include clickable [Open Menu] running /pvl menu");
+
+        // Verify clicking [Open Menu] (sendUnattendedCommand) opens PaveletPresetScreen directly
+        context.runOnClient(client -> client.getConnection().sendUnattendedCommand("pvl menu", null));
+        context.waitForScreen(PaveletPresetScreen.class);
+        clickButtonExact(context, "Cancel");
+        context.waitForScreen(null);
+
+        // Verify typing /pvl menu (sendCommand) AND pressing Open Menu keybind (K) open PaveletPresetScreen directly
+        sendClientCommand(context, "pvl menu");
+        context.waitForScreen(PaveletPresetScreen.class);
+        clickButtonExact(context, "Cancel");
+        context.waitForScreen(null);
+
+        context.getInput().pressKey(PaveletKeyBindings.KEY_OPEN_MENU);
+        context.waitForScreen(PaveletPresetScreen.class);
+        clickButtonExact(context, "Cancel");
+        context.waitForScreen(null);
+
+        // Path 1: Rustic Dirt Path across Z = 0 — verify 2-step Shift+RMB Confirm Before Build (default ON)
         placeWaypointByClick(context, server, connection, 0.5, groundY, 0.5, new BlockPos(2, groundY, 0));
         placeWaypointByClick(context, server, connection, 10.5, groundY, 0.5, new BlockPos(12, groundY, 0));
         sleepWallClock(450);
+        clearHudLockout(context);
+        context.getInput().holdShift();
+        context.waitTick();
+        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().releaseShift();
+        context.waitTicks(3);
+        assertEquals(0, countBlocks(server, 1, 13, -3, 3, groundY, s -> !s.is(Blocks.GRASS_BLOCK)),
+                "First Shift+RMB with Confirm Before Build ON must arm prompt without building yet");
+        assertContains(getHudOverlayText(context), "Confirm build?",
+                "First Shift+RMB must show 3-second Confirm build? prompt");
+
+        // Second Shift+RMB within 3s confirms and builds Path 1 cleanly
+        sleepWallClock(250);
         context.getInput().holdShift();
         context.waitTick();
         context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);

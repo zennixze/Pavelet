@@ -70,6 +70,7 @@ public class PaveletPresetScreen extends Screen {
     boolean cfgInterceptScroll;
     boolean cfgInvertScroll;
     boolean cfgEnableAutoPick;
+    boolean cfgConfirmBeforeBuild;
 
     // --- Tab 2: Gameplay State ---
     int gameplayPage = 0;
@@ -171,6 +172,7 @@ public class PaveletPresetScreen extends Screen {
         this.cfgInterceptScroll = localConfig.interceptMouseScroll;
         this.cfgInvertScroll = localConfig.invertScrollDirection;
         this.cfgEnableAutoPick = localConfig.enableBlueprintAutoPick;
+        this.cfgConfirmBeforeBuild = localConfig.confirmBeforeBuild;
 
         this.cfgDefaultTool = localConfig.defaultTool;
         this.cfgDefaultRadius = localConfig.defaultRadius;

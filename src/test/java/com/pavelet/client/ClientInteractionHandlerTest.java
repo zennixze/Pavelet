@@ -173,4 +173,39 @@ class ClientInteractionHandlerTest {
             com.pavelet.client.network.PaveletServerState.clearSyncedServerConfig();
         }
     }
+
+    @Test
+    @DisplayName("consumeOrArmBuildConfirm enforces 2-step Shift+RMB within 3s and resets on expiry or route edits")
+    void testTwoStepBuildConfirmationStateMachine() {
+        ClientInteractionHandler.resetPendingBuildConfirm();
+        Identifier preset = Identifier.fromNamespaceAndPath("pavelet", "rustic_dirt_path");
+        int fp1 = ClientInteractionHandler.computeBuildConfirmFingerprint(
+                java.util.List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)), preset, 3);
+        int fp2 = ClientInteractionHandler.computeBuildConfirmFingerprint(
+                java.util.List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)), preset, 4);
+
+        // When confirmBeforeBuild is OFF, first press succeeds immediately
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(false, fp1, 1_000L)).isTrue();
+
+        // When ON: 1st press arms, 2nd press within 3s confirms and disarms, 3rd press starts fresh
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp1, 2_000L)).isFalse();
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp1, 3_500L)).isTrue();
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp1, 3_800L)).isFalse();
+
+        // Expiry (> 3000ms) re-arms instead of confirming
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp1, 7_000L)).isFalse();
+
+        // Changing radius/route fingerprint invalidates armed state and re-arms for new route
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp2, 7_500L)).isFalse();
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp2, 8_200L)).isTrue();
+
+        // Manual reset disarms pending confirmation
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp1, 10_000L)).isFalse();
+        ClientInteractionHandler.resetPendingBuildConfirm();
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, fp1, 10_500L)).isFalse();
+
+        // Active build already running bypasses client 2-step so server 5s override prompt does not require 4 clicks
+        ClientInteractionHandler.resetPendingBuildConfirm();
+        assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(true, true, fp1, 12_000L)).isTrue();
+    }
 }

@@ -1,7 +1,9 @@
 package com.pavelet.client;
 
+import com.pavelet.client.command.PaveletClientCommand;
 import com.pavelet.client.hud.PaveletContextualHud;
 import com.pavelet.client.hud.PaveletHudOverlay;
+import com.pavelet.client.hud.PaveletTooltipHandler;
 import com.pavelet.client.input.PaveletKeyBindings;
 import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.ClientPresetSyncHelper;
@@ -52,6 +54,12 @@ public class PaveletClientMod implements ClientModInitializer {
         // Register client interaction handler
         ClientInteractionHandler.register();
 
+        // Register client commands (/pvl menu, /pvl help, and vanilla-server Blueprint fallbacks)
+        PaveletClientCommand.register();
+
+        // Register subtle bound-tool onboarding tooltip
+        PaveletTooltipHandler.register();
+
         // Register client S2C payload receivers
         registerClientReceivers();
 
@@ -74,6 +82,7 @@ public class PaveletClientMod implements ClientModInitializer {
                 PaveletServerState.setStencilLocked(false);
                 PaveletWorldRenderer.clearCoopSessions();
                 PaveletContextualHud.reset();
+                ClientInteractionHandler.resetPendingBuildConfirm();
             }
             lastClientDimension = currentDim;
 
@@ -107,6 +116,8 @@ public class PaveletClientMod implements ClientModInitializer {
             PaveletWorldRenderer.clearCoopSessions();
             PaveletContextualHud.reset();
             ClientInteractionHandler.resetClientData();
+            PaveletKeyBindings.clearPendingOpenMenu();
+            refreshClientCommandTreeSafely();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -120,6 +131,7 @@ public class PaveletClientMod implements ClientModInitializer {
             PaveletWorldRenderer.clearCoopSessions();
             PaveletContextualHud.reset();
             ClientInteractionHandler.resetClientData();
+            PaveletKeyBindings.clearPendingOpenMenu();
             // Restore local presets so remote server presets never leak into singleplayer/other servers
             PathPresetManager.init();
         });
@@ -142,6 +154,16 @@ public class PaveletClientMod implements ClientModInitializer {
                 PaveletServerState.clearSyncedServerConfig();
                 PathPresetManager.init();
             }
+            ClientInteractionHandler.resetPendingBuildConfirm();
+            refreshClientCommandTreeSafely();
+        }
+    }
+
+    private static void refreshClientCommandTreeSafely() {
+        try {
+            net.fabricmc.fabric.api.client.command.v2.ClientCommands.refreshCommandCompletions();
+        } catch (Throwable ignored) {
+            // Safe when network listener is not yet initialized
         }
     }
 
@@ -194,8 +216,15 @@ public class PaveletClientMod implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(SyncPlayerDataPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
+                var previous = ClientInteractionHandler.getPlayerData(context.client().player);
                 var merged = ClientPresetSyncHelper.mergeIncomingServerPlayerData(context.client(), payload.toData());
                 ClientInteractionHandler.setPlayerData(context.client().player, merged);
+                if (previous != null && merged != null
+                        && (!previous.activePreset().equals(merged.activePreset())
+                        || previous.radiusOverride() != merged.radiusOverride()
+                        || previous.enabled() != merged.enabled())) {
+                    ClientInteractionHandler.resetPendingBuildConfirm();
+                }
                 ClientPresetSyncHelper.reconcileActivePresetAfterServerSync(context.client());
             });
         });
@@ -203,6 +232,7 @@ public class PaveletClientMod implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SyncWaypointsPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
                 ClientWaypointSession.getInstance().setWaypoints(payload.waypoints());
+                ClientInteractionHandler.resetPendingBuildConfirm();
             });
         });
 

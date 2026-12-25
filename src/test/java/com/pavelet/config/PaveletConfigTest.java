@@ -24,6 +24,7 @@ class PaveletConfigTest {
         assertThat(config.interceptMouseScroll).isTrue();
         assertThat(config.invertScrollDirection).isFalse();
         assertThat(config.enableBlueprintAutoPick).isFalse();
+        assertThat(config.confirmBeforeBuild).isTrue();
 
         // Gameplay / Server defaults
         assertThat(config.defaultTool).isEqualTo("minecraft:wooden_shovel");
@@ -54,6 +55,7 @@ class PaveletConfigTest {
         original.interceptMouseScroll = false;
         original.invertScrollDirection = true;
         original.enableBlueprintAutoPick = true;
+        original.confirmBeforeBuild = false;
         original.defaultTool = "minecraft:diamond_shovel";
         original.defaultRadius = 4;
         original.ticksPerBatch = 100;
@@ -83,6 +85,7 @@ class PaveletConfigTest {
         assertThat(deserialized.interceptMouseScroll).isFalse();
         assertThat(deserialized.invertScrollDirection).isTrue();
         assertThat(deserialized.enableBlueprintAutoPick).isTrue();
+        assertThat(deserialized.confirmBeforeBuild).isFalse();
         assertThat(deserialized.defaultTool).isEqualTo("minecraft:diamond_shovel");
         assertThat(deserialized.defaultRadius).isEqualTo(4);
         assertThat(deserialized.ticksPerBatch).isEqualTo(100);
@@ -299,10 +302,11 @@ class PaveletConfigTest {
         assertThat(migratedNullStyle.ghostBlockStyle).isEqualTo(PaveletConfig.GHOST_STYLE_WIREFRAME);
         assertThat(migratedNullStyle.showGhostBlockFills).isFalse();
 
-        // Legacy JSON with showGhostBlockFills=true upgrades seamlessly to default textured
+        // Legacy JSON with showGhostBlockFills=true upgrades seamlessly to default textured & confirmBeforeBuild=true
         String legacyFillsOnJson = "{\"showWaypointPreview\":true,\"showGhostBlockFills\":true}";
         PaveletConfig migratedTextured = PaveletConfig.fromJson(legacyFillsOnJson);
         assertThat(migratedTextured.ghostBlockStyle).isEqualTo(PaveletConfig.GHOST_STYLE_TEXTURED);
         assertThat(migratedTextured.showGhostBlockFills).isTrue();
+        assertThat(migratedTextured.confirmBeforeBuild).isTrue();
     }
 }
