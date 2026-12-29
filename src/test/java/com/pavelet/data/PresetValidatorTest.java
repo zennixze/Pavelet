@@ -1,5 +1,6 @@
 package com.pavelet.data;
 
+import com.pavelet.client.gui.PaveletPresetEditorTabHelper;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PlacementZone;
@@ -162,7 +163,7 @@ class PresetValidatorTest {
         assertThat(PresetValidator.validatePersonalPreset(nanNoise).valid()).isFalse();
 
         // Clamped copy name always stays within MAX_NAME_LENGTH
-        String longCopy = com.pavelet.client.gui.PaveletPresetEditorTabHelper.buildClampedCopyName("VeryLongPresetName".repeat(5));
+        String longCopy = PaveletPresetEditorTabHelper.buildClampedCopyName("VeryLongPresetName".repeat(5));
         assertThat(longCopy.length()).isLessThanOrEqualTo(PresetValidator.MAX_NAME_LENGTH);
         assertThat(longCopy).endsWith(" (Copy)");
         assertThat(PresetValidator.validatePersonalPreset(

@@ -7,6 +7,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Unit;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -176,7 +177,7 @@ class ToolRequirementResolverTest {
     @DisplayName("Unbreakable tools report UNBREAKABLE_DURABILITY and never fail durability checks")
     void testUnbreakableToolDurability() {
         ItemStack unbreakableShovel = createDamageableTool(Items.DIAMOND_SHOVEL, 1561);
-        unbreakableShovel.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+        unbreakableShovel.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
 
         assertThat(ToolRequirementResolver.getRemainingDurability(unbreakableShovel))
                 .isEqualTo(ToolRequirementResolver.UNBREAKABLE_DURABILITY);

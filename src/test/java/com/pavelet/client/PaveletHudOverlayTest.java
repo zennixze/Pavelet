@@ -3,6 +3,7 @@ package com.pavelet.client;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.pavelet.client.hud.PaveletHudOverlay;
+import com.pavelet.config.PaveletConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -151,7 +152,7 @@ class PaveletHudOverlayTest {
     @Test
     @DisplayName("isActionBarFeedbackEnabled respects PaveletConfig.showActionBarFeedback and resolvePresetDisplayName falls back safely")
     void testActionBarToggleAndPresetDisplayName() {
-        var cfg = com.pavelet.config.PaveletConfig.getInstance();
+        var cfg = PaveletConfig.getInstance();
         boolean prev = cfg.showActionBarFeedback;
         try {
             cfg.showActionBarFeedback = false;

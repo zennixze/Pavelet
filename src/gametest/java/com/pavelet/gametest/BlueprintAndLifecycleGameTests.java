@@ -31,6 +31,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import static com.pavelet.gametest.CreativeAndSurvivalGameTests.*;
 import static com.pavelet.gametest.GameTestSupport.*;
@@ -518,7 +519,7 @@ public final class BlueprintAndLifecycleGameTests {
         syncPackets(connection);
     }
 
-    private static BlockPos findBlockMatching(Map<BlockPos, BlockState> map, java.util.function.Predicate<BlockState> pred) {
+    private static BlockPos findBlockMatching(Map<BlockPos, BlockState> map, Predicate<BlockState> pred) {
         for (var entry : map.entrySet()) {
             if (pred.test(entry.getValue())) {
                 return entry.getKey();

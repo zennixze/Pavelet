@@ -1,5 +1,6 @@
 package com.pavelet.network;
 
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PlacementZone;
@@ -7,6 +8,7 @@ import com.pavelet.network.c2s.SyncCustomPresetPayload;
 import com.pavelet.network.s2c.BuildProgressPayload;
 import com.pavelet.network.s2c.SyncActiveBuildPayload;
 import com.pavelet.network.s2c.SyncCoopWaypointsPayload;
+import com.pavelet.network.s2c.SyncServerConfigPayload;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -75,7 +77,7 @@ class PaveletNewPayloadsTest {
     @Test
     @DisplayName("SyncServerConfigPayload roundtrips all 12 server rules and overlays onto local config")
     void testSyncServerConfigPayloadCodecAndEffectiveConfig() {
-        com.pavelet.config.PaveletConfig serverCfg = new com.pavelet.config.PaveletConfig();
+        PaveletConfig serverCfg = new PaveletConfig();
         serverCfg.defaultRadius = 4;
         serverCfg.ticksPerBatch = 120;
         serverCfg.maxSegmentLength = 64;
@@ -90,25 +92,25 @@ class PaveletNewPayloadsTest {
         serverCfg.allowSurvivalAutoBuild = false;
         serverCfg.allowCustomPlayerPresets = false;
 
-        var original = com.pavelet.network.s2c.SyncServerConfigPayload.fromConfig(serverCfg);
+        var original = SyncServerConfigPayload.fromConfig(serverCfg);
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
 
-        com.pavelet.network.s2c.SyncServerConfigPayload.STREAM_CODEC.encode(buf, original);
-        var decoded = com.pavelet.network.s2c.SyncServerConfigPayload.STREAM_CODEC.decode(buf);
+        SyncServerConfigPayload.STREAM_CODEC.encode(buf, original);
+        var decoded = SyncServerConfigPayload.STREAM_CODEC.decode(buf);
 
         assertEquals(original, decoded);
-        assertEquals(com.pavelet.network.s2c.SyncServerConfigPayload.TYPE, decoded.type());
+        assertEquals(SyncServerConfigPayload.TYPE, decoded.type());
         assertFalse(decoded.allowCustomPlayerPresets());
         assertFalse(decoded.playerCanUseCustomPresets());
 
-        com.pavelet.config.PaveletConfig localCfg = new com.pavelet.config.PaveletConfig();
+        PaveletConfig localCfg = new PaveletConfig();
         localCfg.showWaypointPreview = false; // Client visual settings must be preserved
-        localCfg.ghostBlockStyle = com.pavelet.config.PaveletConfig.GHOST_STYLE_TINTED;
+        localCfg.ghostBlockStyle = PaveletConfig.GHOST_STYLE_TINTED;
         localCfg.ghostBlockOpacity = 0.75f;
-        com.pavelet.config.PaveletConfig effective = decoded.toEffectiveConfig(localCfg);
+        PaveletConfig effective = decoded.toEffectiveConfig(localCfg);
 
         assertFalse(effective.showWaypointPreview);
-        assertEquals(com.pavelet.config.PaveletConfig.GHOST_STYLE_TINTED, effective.ghostBlockStyle);
+        assertEquals(PaveletConfig.GHOST_STYLE_TINTED, effective.ghostBlockStyle);
         assertEquals(0.75f, effective.ghostBlockOpacity, 1e-6f);
         assertEquals(4, decoded.defaultRadius());
         assertEquals(localCfg.defaultRadius, effective.defaultRadius);

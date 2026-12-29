@@ -9,6 +9,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -132,7 +133,7 @@ class GroundScannerTest {
     @DisplayName("scanColumn rejects columns hitting unreplaceable solid or liquid blocks")
     void testScanUnreplaceableRejection() {
         TestWorld world = new TestWorld();
-        List<net.minecraft.world.level.block.Block> unreplaceable = List.of(
+        List<Block> unreplaceable = List.of(
                 Blocks.WATER, Blocks.BEDROCK, Blocks.OAK_PLANKS, Blocks.DIAMOND_ORE
         );
         for (int i = 0; i < unreplaceable.size(); i++) {
@@ -152,7 +153,7 @@ class GroundScannerTest {
                 new BlockPos(33, 64, 30), new BlockPos(34, 64, 30), new BlockPos(35, 64, 30),
                 new BlockPos(36, 64, 30), new BlockPos(37, 64, 30), new BlockPos(38, 64, 30)
         );
-        List<net.minecraft.world.level.block.Block> blocks = List.of(
+        List<Block> blocks = List.of(
                 Blocks.STONE, Blocks.ANDESITE, Blocks.GRASS_BLOCK, Blocks.SAND, Blocks.GRAVEL,
                 Blocks.NETHERRACK, Blocks.END_STONE, Blocks.PACKED_ICE, Blocks.SCULK
         );

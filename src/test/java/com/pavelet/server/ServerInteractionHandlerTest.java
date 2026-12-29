@@ -1,13 +1,14 @@
 package com.pavelet.server;
 
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.core.generator.PathPlanResult;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPresetManager;
-import com.pavelet.economy.InventoryValidator;
 import com.pavelet.server.interaction.ServerFeedbackFormatter;
 import com.pavelet.server.interaction.ServerInteractionHandler;
 import com.pavelet.server.session.ServerWaypointSession;
+import com.pavelet.util.PaveletMessages;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -53,7 +54,7 @@ class ServerInteractionHandlerTest {
 
     @BeforeEach
     void setUpEach() {
-        com.pavelet.config.PaveletConfig.getInstance().defaultTool = "minecraft:wooden_shovel";
+        PaveletConfig.getInstance().defaultTool = "minecraft:wooden_shovel";
     }
 
     @Test
@@ -86,7 +87,7 @@ class ServerInteractionHandlerTest {
             if (plan.validationResult() != null && plan.validationResult().requirements() != null) {
                 ServerFeedbackFormatter.sendMaterialError(null, plan.validationResult().requirements());
             } else {
-                Component fallback = Component.literal("§c[Pavelet] Material deduction failed: insufficient items in inventory!");
+                Component fallback = PaveletMessages.errorLiteral("Material deduction failed: insufficient items in inventory!");
                 assertThat(fallback.getString()).contains("Material deduction failed");
             }
         });

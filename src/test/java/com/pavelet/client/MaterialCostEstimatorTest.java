@@ -1,20 +1,24 @@
 package com.pavelet.client;
 
 import com.pavelet.client.hud.MaterialCostEstimator;
+import com.pavelet.economy.ToolRequirementResolver;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,7 +85,7 @@ class MaterialCostEstimatorTest {
                 30,
                 Map.of(Items.COBBLESTONE, 30),
                 Map.of(Items.COBBLESTONE, 10),
-                Map.of("pickaxes", new com.pavelet.economy.ToolRequirementResolver.ToolDurabilitySummary("pickaxes", 30, 20, 1)),
+                Map.of("pickaxes", new ToolRequirementResolver.ToolDurabilitySummary("pickaxes", 30, 20, 1)),
                 false
         );
         assertThat(summaryDeficit.totalBlocks()).isEqualTo(30);
@@ -89,14 +93,14 @@ class MaterialCostEstimatorTest {
         assertThat(summaryDeficit.missing()).containsEntry(Items.COBBLESTONE, 10);
         assertThat(summaryDeficit.toolCosts()).containsKey("pickaxes");
         assertThat(summaryDeficit.toolCosts().get("pickaxes").deficit()).isEqualTo(10);
-        assertThat(summaryDeficit.sufficientRatio()).isCloseTo(0.666, org.assertj.core.data.Offset.offset(0.01));
+        assertThat(summaryDeficit.sufficientRatio()).isCloseTo(0.666, Offset.offset(0.01));
 
         // Case: No block items needed, but tool durability has deficit (e.g. Dirt Path)
         MaterialCostEstimator.CostSummary toolOnlyDeficit = new MaterialCostEstimator.CostSummary(
                 100,
                 Map.of(),
                 Map.of(),
-                Map.of("shovels", new com.pavelet.economy.ToolRequirementResolver.ToolDurabilitySummary("shovels", 100, 40, 1)),
+                Map.of("shovels", new ToolRequirementResolver.ToolDurabilitySummary("shovels", 100, 40, 1)),
                 false
         );
         assertThat(toolOnlyDeficit.sufficientRatio()).isEqualTo(0.40);
@@ -106,7 +110,7 @@ class MaterialCostEstimatorTest {
                 100,
                 Map.of(Items.COBBLESTONE, 100),
                 Map.of(Items.COBBLESTONE, 100),
-                Map.of("shovels", new com.pavelet.economy.ToolRequirementResolver.ToolDurabilitySummary("shovels", 100, 100, 1)),
+                Map.of("shovels", new ToolRequirementResolver.ToolDurabilitySummary("shovels", 100, 100, 1)),
                 false
         );
         assertThat(zeroMaterials.sufficientRatio()).isEqualTo(0.0);
@@ -132,8 +136,8 @@ class MaterialCostEstimatorTest {
         // Build a minimal flat grass TestWorld? Note: estimateWaypointCost takes Level; test null-safe empty + CostSummary ratio rules
         // Verify null level returns EMPTY safely for explicit-rules overload
         var empty = MaterialCostEstimator.estimateWaypointCost(
-                null, new SimpleContainer(9), java.util.List.of(), 2, null, false,
-                false, true, false, true, net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "iron_shovel")
+                null, new SimpleContainer(9), List.of(), 2, null, false,
+                false, true, false, true, Identifier.fromNamespaceAndPath("minecraft", "iron_shovel")
         );
         assertThat(empty).isEqualTo(MaterialCostEstimator.CostSummary.EMPTY);
     }

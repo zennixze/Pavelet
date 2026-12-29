@@ -28,12 +28,14 @@ import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.UUID;
 
@@ -202,7 +204,7 @@ public final class DedicatedServerClientGameTests {
                 }
             }
             var moistFarmland = Blocks.FARMLAND.defaultBlockState()
-                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.MOISTURE, 7);
+                    .setValue(BlockStateProperties.MOISTURE, 7);
             for (int z = -2; z <= 2; z++) {
                 level.setBlock(new BlockPos(37, groundY, z), Blocks.STONE_BRICKS.defaultBlockState(), 3);
                 level.setBlock(new BlockPos(38, groundY, z), moistFarmland, 3);
@@ -490,7 +492,7 @@ public final class DedicatedServerClientGameTests {
 
         assertEquals(undoCountBefore, CreativePathHistoryManager.getInstance().getUndoCount(playerUuid),
                 "Unloaded-chunk Creative undo rejection must preserve undo history stack intact (All-or-Nothing)");
-        String undoFeedback = getHudOverlayText(context).toLowerCase(java.util.Locale.ROOT);
+        String undoFeedback = getHudOverlayText(context).toLowerCase(Locale.ROOT);
         assertTrue(undoFeedback.contains("unloaded") || chatContainsText(context, "unloaded"),
                 "Unloaded-chunk undo rejection must notify player with clear message, got HUD='" + undoFeedback + "'");
 

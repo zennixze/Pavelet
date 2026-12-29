@@ -1,5 +1,8 @@
 package com.pavelet.config;
 
+import com.pavelet.client.gui.PaveletGameplayTabHelper;
+import com.pavelet.client.gui.PaveletScreenSaveHelper;
+import com.pavelet.core.generator.PathBuildQueue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -156,7 +159,7 @@ class PaveletConfigTest {
         config.ticksPerBatch = 75;
         PaveletConfig.setInstance(config);
 
-        assertThat(com.pavelet.core.generator.PathBuildQueue.getInstance().getBatchBudget()).isEqualTo(75);
+        assertThat(PathBuildQueue.getInstance().getBatchBudget()).isEqualTo(75);
     }
 
     @Test
@@ -207,12 +210,12 @@ class PaveletConfigTest {
     @Test
     @DisplayName("Remote server detection and Gameplay tab save guard preserve server rules on remote servers")
     void testRemoteServerGameplayConfigGuard() {
-        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isRemoteServerConnection(false, false)).isFalse();
-        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isRemoteServerConnection(true, true)).isFalse();
-        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isRemoteServerConnection(true, false)).isTrue();
+        assertThat(PaveletGameplayTabHelper.isRemoteServerConnection(false, false)).isFalse();
+        assertThat(PaveletGameplayTabHelper.isRemoteServerConnection(true, true)).isFalse();
+        assertThat(PaveletGameplayTabHelper.isRemoteServerConnection(true, false)).isTrue();
 
         PaveletConfig config = new PaveletConfig();
-        com.pavelet.client.gui.PaveletScreenSaveHelper.applyGameplayConfig(
+        PaveletScreenSaveHelper.applyGameplayConfig(
                 config, true, 4, 200, 32, 128, false, false
         );
         // Only player defaultRadius updates on remote server; 5 server rules remain intact
@@ -224,7 +227,7 @@ class PaveletConfigTest {
         assertThat(config.consumeToolDurability).isTrue();
 
         // Local / singleplayer applies all fields
-        com.pavelet.client.gui.PaveletScreenSaveHelper.applyGameplayConfig(
+        PaveletScreenSaveHelper.applyGameplayConfig(
                 config, false, 2, 100, 64, 256, false, false
         );
         assertThat(config.defaultRadius).isEqualTo(2);
@@ -236,7 +239,7 @@ class PaveletConfigTest {
 
         // Extended 14-arg overload guards ALL server rules including allowSurvivalAutoBuild on remote servers
         PaveletConfig remoteCfg = new PaveletConfig();
-        com.pavelet.client.gui.PaveletScreenSaveHelper.applyGameplayConfig(
+        PaveletScreenSaveHelper.applyGameplayConfig(
                 remoteCfg, true, 5, 250, 32, 128, false, false, false, 6.0, 8, false, false, false
         );
         assertThat(remoteCfg.defaultRadius).isEqualTo(5);
@@ -248,7 +251,7 @@ class PaveletConfigTest {
         assertThat(remoteCfg.allowSurvivalAutoBuild).isTrue();
 
         // And applies all server rules locally
-        com.pavelet.client.gui.PaveletScreenSaveHelper.applyGameplayConfig(
+        PaveletScreenSaveHelper.applyGameplayConfig(
                 remoteCfg, false, 2, 150, 48, 256, false, false, false, 5.5, 6, false, false, false
         );
         assertThat(remoteCfg.survivalProximityMode).isFalse();
@@ -260,13 +263,13 @@ class PaveletConfigTest {
 
         // Vanilla server (Blueprint Mode) helper & save guard: allows local Blueprint geometry settings
         // (defaultRadius, maxSegmentLength, maxTotalPathLength, protectCoreZone) while keeping auto-build server rules untouched
-        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isVanillaBlueprintRemote(true, false)).isTrue();
-        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isVanillaBlueprintRemote(true, true)).isFalse();
-        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isRemoteAuthoritativeRulesLocked(true, true)).isTrue();
-        assertThat(com.pavelet.client.gui.PaveletGameplayTabHelper.isRemoteAuthoritativeRulesLocked(true, false)).isFalse();
+        assertThat(PaveletGameplayTabHelper.isVanillaBlueprintRemote(true, false)).isTrue();
+        assertThat(PaveletGameplayTabHelper.isVanillaBlueprintRemote(true, true)).isFalse();
+        assertThat(PaveletGameplayTabHelper.isRemoteAuthoritativeRulesLocked(true, true)).isTrue();
+        assertThat(PaveletGameplayTabHelper.isRemoteAuthoritativeRulesLocked(true, false)).isFalse();
 
         PaveletConfig vanillaBpCfg = new PaveletConfig();
-        com.pavelet.client.gui.PaveletScreenSaveHelper.applyGameplayConfig(
+        PaveletScreenSaveHelper.applyGameplayConfig(
                 vanillaBpCfg, true, true, 4, 250, 96, 384, false, false, false, 6.0, 8, false, false, false, false
         );
         assertThat(vanillaBpCfg.defaultRadius).isEqualTo(4);

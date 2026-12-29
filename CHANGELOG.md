@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0+26.2] - 2026-12-30
+
+First stable release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=0.19.3`, Fabric API, Java 25+), completing English and Indonesian message localization alongside Java 25 Mixin updates and codebase cleanup.
+
 ### Changed
-- **Localized Server & Client Messages**: Moved hardcoded server command, feedback, HUD, and Blueprint status messages into `en_us` and `id_id` using `translatableWithFallback` and `ChatFormatting` styling so vanilla clients keep readable English fallbacks while Pavelet clients see translated output.
-- **Code & Repository Cleanup**: Replaced inline fully qualified class names with imports, moved `PathBuildTask` construction to a builder, consolidated duplicate `PathGenerator` overloads and `CreativePathHistoryManager` undo/redo logic, narrowed GUI pagination fields to package-private, bumped the Mixin compatibility level to `JAVA_25`, and standardized punctuation across UI banners and tooltips.
+- **Full Server & Client Localization**: Moved remaining server commands, chat feedback, Action Bar HUD prompts, bound-tool tooltips, and Blueprint status messages into `en_us` and `id_id` using `translatableWithFallback` and `ChatFormatting` styling. Vanilla clients still receive readable English fallbacks while Pavelet clients see translated text.
+- **Java 25 Mixin Compatibility & Codebase Cleanup**: Updated the client Mixin compatibility level to `JAVA_25`, replaced inline fully qualified class names with imports across source and test suites, moved `PathBuildTask` construction to a builder, consolidated duplicated generator and undo/redo paths, and standardized UI punctuation.
 
 ## [1.0.0-beta.4+26.2] - 2026-12-25
 
@@ -72,7 +76,8 @@ Initial public beta release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=
 - **Native 4-Tab In-Game GUI & Block Picker**: Mod Menu configuration screen (`Path Presets`, `Visual & Controls`, `Gameplay & Server Defaults`, `Materials`) with in-memory drafts (`Save & Apply` / `Cancel`), 4 built-in presets, a searchable 36-slot visual Block Picker, and remote-server read-only locks.
 - **Server Administration, Permissions & Localization**: `config/pavelet.json`, `/pavelet reload`, optional Fabric Permissions API (`pavelet.use`, `pavelet.waypoint.use`, `pavelet.admin`), `PaveletBlockEditCallback` API for land-claim mods, and English (`en_us`) + Indonesian (`id_id`) translations.
 
-[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.4+26.2...HEAD
+[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0+26.2...HEAD
+[1.0.0+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.4+26.2...v1.0.0+26.2
 [1.0.0-beta.4+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.3+26.2...v1.0.0-beta.4+26.2
 [1.0.0-beta.3+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.2+26.2...v1.0.0-beta.3+26.2
 [1.0.0-beta.2+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.1+26.2...v1.0.0-beta.2+26.2

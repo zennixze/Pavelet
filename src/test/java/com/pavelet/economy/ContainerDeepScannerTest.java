@@ -2,7 +2,9 @@ package com.pavelet.economy;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -14,13 +16,17 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,8 +42,8 @@ class ContainerDeepScannerTest {
         DataComponentMap defaultComponents = DataComponentMap.builder()
                 .set(DataComponents.MAX_STACK_SIZE, 64)
                 .build();
-        for (net.minecraft.world.item.Item item : BuiltInRegistries.ITEM) {
-            Holder.Reference<net.minecraft.world.item.Item> holder = item.builtInRegistryHolder();
+        for (Item item : BuiltInRegistries.ITEM) {
+            Holder.Reference<Item> holder = item.builtInRegistryHolder();
             if (holder != null && !holder.areComponentsBound()) {
                 holder.bindComponents(defaultComponents);
             }
@@ -72,10 +78,10 @@ class ContainerDeepScannerTest {
 
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(
-                new net.minecraft.world.item.ItemStackTemplate(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(Items.GRAVEL),
+                new ItemStackTemplate(
+                        BuiltInRegistries.ITEM.wrapAsHolder(Items.GRAVEL),
                         30,
-                        net.minecraft.core.component.DataComponentPatch.EMPTY
+                        DataComponentPatch.EMPTY
                 )
         )));
 
@@ -100,7 +106,7 @@ class ContainerDeepScannerTest {
         inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 10));
         inventory.setItem(1, new ItemStack(Items.DIRT, 4)); // Only 4 dirt, but 5 needed
 
-        Map<net.minecraft.world.item.Item, Integer> requirements = new LinkedHashMap<>();
+        Map<Item, Integer> requirements = new LinkedHashMap<>();
         requirements.put(Items.COBBLESTONE, 10);
         requirements.put(Items.DIRT, 5);
 
@@ -122,7 +128,7 @@ class ContainerDeepScannerTest {
         shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIRT, 20))));
         inventory.setItem(1, shulker);
 
-        Map<net.minecraft.world.item.Item, Integer> requirements = new LinkedHashMap<>();
+        Map<Item, Integer> requirements = new LinkedHashMap<>();
         requirements.put(Items.COBBLESTONE, 5);
         requirements.put(Items.DIRT, 15);
 
@@ -189,18 +195,18 @@ class ContainerDeepScannerTest {
         // Level 3: Inner Bundle containing 50 Sand
         ItemStack innerBundle = new ItemStack(Items.BUNDLE);
         innerBundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(
-                new net.minecraft.world.item.ItemStackTemplate(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(Items.SAND),
+                new ItemStackTemplate(
+                        BuiltInRegistries.ITEM.wrapAsHolder(Items.SAND),
                         50,
-                        net.minecraft.core.component.DataComponentPatch.EMPTY
+                        DataComponentPatch.EMPTY
                 )
         )));
 
         // Level 2: Outer Bundle containing Inner Bundle
         ItemStack outerBundle = new ItemStack(Items.BUNDLE);
         outerBundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(
-                new net.minecraft.world.item.ItemStackTemplate(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(Items.BUNDLE),
+                new ItemStackTemplate(
+                        BuiltInRegistries.ITEM.wrapAsHolder(Items.BUNDLE),
                         1,
                         innerBundle.getComponentsPatch()
                 )
@@ -224,7 +230,7 @@ class ContainerDeepScannerTest {
         ItemContainerContents shulkerContents = inventory.getItem(0).get(DataComponents.CONTAINER);
         assertThat(shulkerContents).isNotNull();
 
-        net.minecraft.core.NonNullList<ItemStack> shulkerSlots = net.minecraft.core.NonNullList.withSize(27, ItemStack.EMPTY);
+        NonNullList<ItemStack> shulkerSlots = NonNullList.withSize(27, ItemStack.EMPTY);
         shulkerContents.copyInto(shulkerSlots);
         ItemStack reconstructedOuterBundle = shulkerSlots.get(0);
         assertThat(reconstructedOuterBundle.getItem()).isEqualTo(Items.BUNDLE);
@@ -251,18 +257,18 @@ class ContainerDeepScannerTest {
         // Level 4: Deepest Bundle
         ItemStack lvl4 = new ItemStack(Items.BUNDLE);
         lvl4.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(
-                new net.minecraft.world.item.ItemStackTemplate(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(Items.GRAVEL),
+                new ItemStackTemplate(
+                        BuiltInRegistries.ITEM.wrapAsHolder(Items.GRAVEL),
                         10,
-                        net.minecraft.core.component.DataComponentPatch.EMPTY
+                        DataComponentPatch.EMPTY
                 )
         )));
 
         // Level 3: Inner Bundle
         ItemStack lvl3 = new ItemStack(Items.BUNDLE);
         lvl3.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(
-                new net.minecraft.world.item.ItemStackTemplate(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(Items.BUNDLE),
+                new ItemStackTemplate(
+                        BuiltInRegistries.ITEM.wrapAsHolder(Items.BUNDLE),
                         1,
                         lvl4.getComponentsPatch()
                 )
@@ -271,8 +277,8 @@ class ContainerDeepScannerTest {
         // Level 2: Middle Bundle
         ItemStack lvl2 = new ItemStack(Items.BUNDLE);
         lvl2.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(
-                new net.minecraft.world.item.ItemStackTemplate(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(Items.BUNDLE),
+                new ItemStackTemplate(
+                        BuiltInRegistries.ITEM.wrapAsHolder(Items.BUNDLE),
                         1,
                         lvl3.getComponentsPatch()
                 )
@@ -345,7 +351,7 @@ class ContainerDeepScannerTest {
     @DisplayName("Modded containers with more than 27 slots preserve all slots beyond index 26 on deduction")
     void testModdedLargeContainerPreservesAllSlots() {
         SimpleContainer inventory = new SimpleContainer(9);
-        java.util.List<ItemStack> largeSlots = new java.util.ArrayList<>();
+        List<ItemStack> largeSlots = new ArrayList<>();
         for (int i = 0; i < 40; i++) {
             largeSlots.add(i == 0 ? new ItemStack(Items.COBBLESTONE, 10)
                     : (i == 35 ? new ItemStack(Items.DIAMOND, 5) : ItemStack.EMPTY));
@@ -367,13 +373,13 @@ class ContainerDeepScannerTest {
 
         // Simulate real Minecraft COMMON_ITEM_COMPONENTS: every vanilla item carries EMPTY lore & EMPTY enchantments
         ItemStack vanillaCobble = new ItemStack(Items.COBBLESTONE, 32);
-        vanillaCobble.set(DataComponents.LORE, net.minecraft.world.item.component.ItemLore.EMPTY);
-        vanillaCobble.set(DataComponents.ENCHANTMENTS, net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        vanillaCobble.set(DataComponents.LORE, ItemLore.EMPTY);
+        vanillaCobble.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         inventory.setItem(0, vanillaCobble);
 
         // Item with actual non-empty lore must still be protected
         ItemStack loreCobble = new ItemStack(Items.COBBLESTONE, 16);
-        loreCobble.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("Relic"))));
+        loreCobble.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Relic"))));
         inventory.setItem(1, loreCobble);
 
         assertThat(ContainerDeepScanner.isEligibleBuildingMaterial(vanillaCobble, Items.COBBLESTONE)).isTrue();

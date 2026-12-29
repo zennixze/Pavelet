@@ -200,13 +200,13 @@ class ClientWaypointSessionTest {
         session.addWaypoint(new BlockPos(0, 64, 0));
         session.addWaypoint(new BlockPos(10, 64, 10));
         session.undoWaypoint();
-        com.pavelet.client.network.PaveletServerState.setStencilLocked(true);
+        PaveletServerState.setStencilLocked(true);
 
         session.clear();
         assertThat(session.isEmpty()).isTrue();
         assertThat(session.canRedo()).isFalse();
         assertThat(session.getRedoCount()).isEqualTo(0);
-        assertThat(com.pavelet.client.network.PaveletServerState.isStencilLocked()).isFalse();
+        assertThat(PaveletServerState.isStencilLocked()).isFalse();
     }
 
     @Test

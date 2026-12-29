@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -127,13 +128,13 @@ class ServerCustomPresetManagerTest {
     @Test
     @DisplayName("PathBuildTask tracks personalPreset flag accurately for mid-build server revocation")
     void testPathBuildTaskPersonalPresetFlag() {
-        var personalTask = PathBuildTask.builder(java.util.UUID.randomUUID())
+        var personalTask = PathBuildTask.builder(UUID.randomUUID())
                 .creative(false)
                 .buildMode(PathBuildTask.BuildMode.PROXIMITY)
                 .preset(makePreset("my_road", "My Road", "cobblestone"))
                 .allowPaletteBlockMatch(false)
                 .build();
-        var serverTask = PathBuildTask.builder(java.util.UUID.randomUUID())
+        var serverTask = PathBuildTask.builder(UUID.randomUUID())
                 .creative(false)
                 .buildMode(PathBuildTask.BuildMode.PROXIMITY)
                 .preset(makePreset("rustic_dirt_path", "Rustic", "dirt_path"))

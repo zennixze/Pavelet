@@ -1,5 +1,6 @@
 package com.pavelet.economy;
 
+import com.pavelet.config.PaveletConfig;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
@@ -117,15 +118,15 @@ class DurabilityManagerTest {
     @Test
     @DisplayName("applyToolDamage does nothing when consumeToolDurability config is false")
     void testConfigDisablesDurability() {
-        com.pavelet.config.PaveletConfig config = new com.pavelet.config.PaveletConfig();
+        PaveletConfig config = new PaveletConfig();
         config.consumeToolDurability = false;
-        com.pavelet.config.PaveletConfig.setInstance(config);
+        PaveletConfig.setInstance(config);
         try {
             ItemStack shovel = createDamageableTool(Items.IRON_SHOVEL, 250);
             DurabilityManager.applyToolDamage(null, shovel, 5, false);
             assertThat(shovel.getDamageValue()).isEqualTo(0);
         } finally {
-            com.pavelet.config.PaveletConfig.setInstance(new com.pavelet.config.PaveletConfig());
+            PaveletConfig.setInstance(new PaveletConfig());
         }
     }
 }

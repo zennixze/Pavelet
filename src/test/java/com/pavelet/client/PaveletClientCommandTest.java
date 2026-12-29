@@ -2,6 +2,7 @@ package com.pavelet.client;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestion;
 import com.pavelet.client.command.PaveletClientCommand;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.SharedConstants;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,7 +120,7 @@ class PaveletClientCommandTest {
         }
 
         // Verify zero Brigadier ambiguities so ClientCommandInternals never logs console warnings on join
-        java.util.List<String> ambiguities = new java.util.ArrayList<>();
+        List<String> ambiguities = new ArrayList<>();
         dispatcher.findAmbiguities((parent, child, sibling, inputs) ->
                 ambiguities.add(parent.getName() + " -> " + child.getName() + " vs " + sibling.getName() + " " + inputs));
         assertThat(ambiguities)
@@ -126,7 +129,7 @@ class PaveletClientCommandTest {
 
         // Verify /pvl tool suggestions include hand, reset, and item IDs
         var toolSuggestions = dispatcher.getCompletionSuggestions(dispatcher.parse("pvl tool ", null)).join();
-        var suggestedTexts = toolSuggestions.getList().stream().map(com.mojang.brigadier.suggestion.Suggestion::getText).toList();
+        var suggestedTexts = toolSuggestions.getList().stream().map(Suggestion::getText).toList();
         assertThat(suggestedTexts).contains("hand", "reset", "minecraft:wooden_shovel");
     }
 

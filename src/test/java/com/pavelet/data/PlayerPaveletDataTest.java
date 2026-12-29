@@ -3,8 +3,10 @@ package com.pavelet.data;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,9 +17,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PlayerPaveletDataTest {
 
-    @org.junit.jupiter.api.BeforeEach
+    @BeforeEach
     void resetConfig() {
-        com.pavelet.config.PaveletConfig.getInstance().defaultTool = "minecraft:wooden_shovel";
+        PaveletConfig.getInstance().defaultTool = "minecraft:wooden_shovel";
     }
 
     @Test

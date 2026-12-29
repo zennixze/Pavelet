@@ -1,17 +1,17 @@
 package com.pavelet.generator;
 
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.generator.PathGenerator;
 import com.pavelet.core.generator.PathPlanResult;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
+import com.pavelet.data.preset.PlacementZone;
 import com.pavelet.scanner.TestWorld;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -150,8 +150,8 @@ class PathGeneratorTest {
                 true,
                 true,
                 List.of(
-                        new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "cobblestone"), 100.0, com.pavelet.data.preset.PlacementZone.CORE),
-                        new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "gravel"), 100.0, com.pavelet.data.preset.PlacementZone.EDGE)
+                        new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "cobblestone"), 100.0, PlacementZone.CORE),
+                        new PaletteEntry(Identifier.fromNamespaceAndPath("minecraft", "gravel"), 100.0, PlacementZone.EDGE)
                 )
         );
 
@@ -160,19 +160,19 @@ class PathGeneratorTest {
 
         List<BlockPos> waypoints = List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0));
 
-        com.pavelet.config.PaveletConfig.getInstance().protectCoreZone = true;
+        PaveletConfig.getInstance().protectCoreZone = true;
         try {
             var planned = PathGenerator.computePlannedBlockStates(world, waypoints, zonedPreset, 2);
             assertThat(planned.get(center)).isEqualTo(Blocks.COBBLESTONE.defaultBlockState());
         } finally {
-            com.pavelet.config.PaveletConfig.getInstance().protectCoreZone = true;
+            PaveletConfig.getInstance().protectCoreZone = true;
         }
     }
 
     @Test
     @DisplayName("planSplinePath fails when any segment exceeds maxSegmentLength")
     void testPlanSplinePathRejectsSegmentExceedingConfigLimit() {
-        com.pavelet.config.PaveletConfig config = com.pavelet.config.PaveletConfig.getInstance();
+        PaveletConfig config = PaveletConfig.getInstance();
         int origSeg = config.maxSegmentLength;
         int origTotal = config.maxTotalPathLength;
         try {
@@ -195,7 +195,7 @@ class PathGeneratorTest {
     @Test
     @DisplayName("planSplinePath fails when cumulative length exceeds maxTotalPathLength")
     void testPlanSplinePathRejectsTotalLengthExceedingConfigLimit() {
-        com.pavelet.config.PaveletConfig config = com.pavelet.config.PaveletConfig.getInstance();
+        PaveletConfig config = PaveletConfig.getInstance();
         int origSeg = config.maxSegmentLength;
         int origTotal = config.maxTotalPathLength;
         try {
@@ -224,7 +224,7 @@ class PathGeneratorTest {
                 world.setBlockState(new BlockPos(x, 64, z), Blocks.DIRT.defaultBlockState());
             }
         }
-        com.pavelet.config.PaveletConfig config = com.pavelet.config.PaveletConfig.getInstance();
+        PaveletConfig config = PaveletConfig.getInstance();
         boolean origMat = config.requireMaterialsInSurvival;
         boolean origDur = config.consumeToolDurability;
         try {

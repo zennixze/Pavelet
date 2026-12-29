@@ -9,7 +9,6 @@ import com.pavelet.client.session.ClientWaypointSession;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.generator.PathBuildQueue;
 import com.pavelet.core.generator.PathBuildTask;
-import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.economy.InventoryValidator;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
@@ -38,6 +37,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static com.pavelet.gametest.GameTestSupport.*;
@@ -437,7 +437,7 @@ public final class CreativeAndSurvivalGameTests {
         clickButtonExact(context, "Cancel");
         context.waitForScreen(null);
 
-        // Path 1: Rustic Dirt Path across Z = 0 — verify 2-step Shift+RMB Confirm Before Build (default ON)
+        // Path 1: Rustic Dirt Path across Z = 0 - verify 2-step Shift+RMB Confirm Before Build (default ON)
         placeWaypointByClick(context, server, connection, 0.5, groundY, 0.5, new BlockPos(2, groundY, 0));
         placeWaypointByClick(context, server, connection, 10.5, groundY, 0.5, new BlockPos(12, groundY, 0));
         sleepWallClock(450);
@@ -946,7 +946,7 @@ public final class CreativeAndSurvivalGameTests {
                 "3D Active Build Guide must clear cleanly when construction stops on tool exhaustion");
         assertEquals(initialMatBeforeExhaust - placedBeforeExhaust, remainingMatAfterExhaust,
                 "Tool exhaustion stop must leave zero lost materials");
-        assertTrue(chatContainsText(context, "remaining") || getHudOverlayText(context).toLowerCase(java.util.Locale.ROOT).contains("remaining"),
+        assertTrue(chatContainsText(context, "remaining") || getHudOverlayText(context).toLowerCase(Locale.ROOT).contains("remaining"),
                 "Tool exhaustion must notify player that no matching tool remains");
 
         // Restore proximity mode default for subsequent suites

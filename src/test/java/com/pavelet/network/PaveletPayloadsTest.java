@@ -1,12 +1,15 @@
 package com.pavelet.network;
 
+import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PlacementZone;
 import com.pavelet.network.c2s.AdjustRadiusPayload;
+import com.pavelet.network.c2s.BindToolPayload;
 import com.pavelet.network.c2s.SelectPresetPayload;
 import com.pavelet.network.c2s.ToggleModePayload;
 import com.pavelet.network.c2s.WaypointActionPayload;
+import com.pavelet.network.s2c.SyncPlayerDataPayload;
 import com.pavelet.network.s2c.SyncPresetsPayload;
 import com.pavelet.network.s2c.SyncWaypointsPayload;
 import io.netty.buffer.Unpooled;
@@ -197,25 +200,25 @@ class PaveletPayloadsTest {
     @Test
     @DisplayName("SyncPlayerDataPayload roundtrips properly with PlayerPaveletData")
     void testSyncPlayerDataPayloadRoundtrip() {
-        com.pavelet.data.attachment.PlayerPaveletData data = new com.pavelet.data.attachment.PlayerPaveletData(
+        PlayerPaveletData data = new PlayerPaveletData(
                 true,
                 Identifier.fromNamespaceAndPath("pavelet", "stone_cobble_road"),
                 4,
                 Identifier.fromNamespaceAndPath("minecraft", "iron_shovel")
         );
 
-        com.pavelet.network.s2c.SyncPlayerDataPayload payload = com.pavelet.network.s2c.SyncPlayerDataPayload.fromData(data);
+        SyncPlayerDataPayload payload = SyncPlayerDataPayload.fromData(data);
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
 
-        com.pavelet.network.s2c.SyncPlayerDataPayload.STREAM_CODEC.encode(buf, payload);
-        com.pavelet.network.s2c.SyncPlayerDataPayload decoded = com.pavelet.network.s2c.SyncPlayerDataPayload.STREAM_CODEC.decode(buf);
+        SyncPlayerDataPayload.STREAM_CODEC.encode(buf, payload);
+        SyncPlayerDataPayload decoded = SyncPlayerDataPayload.STREAM_CODEC.decode(buf);
 
         assertThat(decoded.enabled()).isTrue();
         assertThat(decoded.activePreset()).isEqualTo(Identifier.fromNamespaceAndPath("pavelet", "stone_cobble_road"));
         assertThat(decoded.radiusOverride()).isEqualTo(4);
         assertThat(decoded.boundTool()).isEqualTo(Identifier.fromNamespaceAndPath("minecraft", "iron_shovel"));
         assertThat(decoded.toData()).isEqualTo(data);
-        assertThat(decoded.type()).isEqualTo(com.pavelet.network.s2c.SyncPlayerDataPayload.TYPE);
+        assertThat(decoded.type()).isEqualTo(SyncPlayerDataPayload.TYPE);
         assertThat(decoded.type().id()).isEqualTo(Identifier.fromNamespaceAndPath("pavelet", "sync_player_data"));
     }
 
@@ -241,15 +244,15 @@ class PaveletPayloadsTest {
     @DisplayName("BindToolPayload roundtrips correctly with valid identifier")
     void testBindToolPayloadRoundtrip() {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "blaze_rod");
-        com.pavelet.network.c2s.BindToolPayload payload = new com.pavelet.network.c2s.BindToolPayload(id);
+        BindToolPayload payload = new BindToolPayload(id);
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
 
-        com.pavelet.network.c2s.BindToolPayload.STREAM_CODEC.encode(buf, payload);
-        com.pavelet.network.c2s.BindToolPayload decoded = com.pavelet.network.c2s.BindToolPayload.STREAM_CODEC.decode(buf);
+        BindToolPayload.STREAM_CODEC.encode(buf, payload);
+        BindToolPayload decoded = BindToolPayload.STREAM_CODEC.decode(buf);
 
         assertThat(decoded.toolId()).isEqualTo(id);
         assertThat(decoded).isEqualTo(payload);
-        assertThat(decoded.type()).isEqualTo(com.pavelet.network.c2s.BindToolPayload.TYPE);
+        assertThat(decoded.type()).isEqualTo(BindToolPayload.TYPE);
         assertThat(decoded.type().id()).isEqualTo(Identifier.fromNamespaceAndPath("pavelet", "bind_tool"));
     }
 }

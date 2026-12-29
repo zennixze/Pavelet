@@ -6,6 +6,7 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.player.Player;
@@ -93,10 +94,10 @@ class PaveletPermissionsTest {
     @Test
     @DisplayName("OP level 1 (MODERATORS) is rejected by OP level 2 fallback while OP level 2 (GAMEMASTERS) passes")
     void testFallbackHonorsExactOpLevel() {
-        PermissionSet modOnly = perm -> perm instanceof net.minecraft.server.permissions.Permission.HasCommandLevel hcl
+        PermissionSet modOnly = perm -> perm instanceof Permission.HasCommandLevel hcl
                 && hcl.level().isEqualOrHigherThan(PermissionLevel.ALL)
                 && !hcl.level().isEqualOrHigherThan(PermissionLevel.GAMEMASTERS);
-        PermissionSet gmLevel = perm -> perm instanceof net.minecraft.server.permissions.Permission.HasCommandLevel hcl
+        PermissionSet gmLevel = perm -> perm instanceof Permission.HasCommandLevel hcl
                 && !hcl.level().isEqualOrHigherThan(PermissionLevel.ADMINS);
 
         CommandSourceStack op1Source = new CommandSourceStack(

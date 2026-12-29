@@ -1,6 +1,7 @@
 package com.pavelet.economy;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -10,12 +11,15 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -208,8 +212,8 @@ class InventoryValidatorTest {
         inventory.setItem(0, new ItemStack(Items.DIRT, 10));
 
         ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
-        net.minecraft.world.item.component.ItemContainerContents shulkerContents =
-                net.minecraft.world.item.component.ItemContainerContents.fromItems(
+        ItemContainerContents shulkerContents =
+                ItemContainerContents.fromItems(
                         List.of(new ItemStack(Items.DIRT, 32), new ItemStack(Items.COBBLESTONE, 64))
                 );
         shulker.set(DataComponents.CONTAINER, shulkerContents);
@@ -261,11 +265,11 @@ class InventoryValidatorTest {
         assertThat(InventoryValidator.isSurvivalPlaceableTarget(Blocks.DIRT_PATH.defaultBlockState())).isTrue();
         assertThat(InventoryValidator.isSurvivalPlaceableTarget(Blocks.COBBLESTONE.defaultBlockState())).isTrue();
 
-        var p1 = new net.minecraft.core.BlockPos(0, 64, 0);
-        var p2 = new net.minecraft.core.BlockPos(1, 64, 0);
-        var p3 = new net.minecraft.core.BlockPos(2, 64, 0);
-        List<net.minecraft.core.BlockPos> positions = List.of(p1, p2, p3);
-        Map<net.minecraft.core.BlockPos, BlockState> targets = Map.of(
+        var p1 = new BlockPos(0, 64, 0);
+        var p2 = new BlockPos(1, 64, 0);
+        var p3 = new BlockPos(2, 64, 0);
+        List<BlockPos> positions = List.of(p1, p2, p3);
+        Map<BlockPos, BlockState> targets = Map.of(
                 p1, Blocks.COBBLESTONE.defaultBlockState(),
                 p2, Blocks.WATER.defaultBlockState(),
                 p3, Blocks.FIRE.defaultBlockState()
@@ -288,10 +292,10 @@ class InventoryValidatorTest {
         SimpleContainer inv = new SimpleContainer(9);
         inv.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
 
-        List<net.minecraft.core.BlockPos> positions = new java.util.ArrayList<>();
-        Map<net.minecraft.core.BlockPos, BlockState> targets = new java.util.LinkedHashMap<>();
+        List<BlockPos> positions = new ArrayList<>();
+        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
         for (int i = 0; i < 8; i++) {
-            var pos = new net.minecraft.core.BlockPos(i, 64, 0);
+            var pos = new BlockPos(i, 64, 0);
             positions.add(pos);
             targets.put(pos, Blocks.COBBLESTONE.defaultBlockState());
         } // needs 8

@@ -166,7 +166,7 @@ Palette zones control where each block appears across the width of the path: `co
 git clone https://github.com/zennixze/Pavelet.git
 cd Pavelet
 
-# Build the mod JAR (output: build/libs/pavelet-1.0.0-beta.4+26.2.jar)
+# Build the mod JAR (output: build/libs/pavelet-1.0.0+26.2.jar)
 ./gradlew build
 
 # Run unit tests

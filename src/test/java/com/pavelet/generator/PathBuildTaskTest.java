@@ -3,8 +3,11 @@ package com.pavelet.generator;
 import com.pavelet.core.generator.PathBuildQueue;
 import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.economy.InventoryValidator;
+import com.pavelet.economy.ToolRequirementResolver;
 import com.pavelet.scanner.TestWorld;
+import com.pavelet.server.history.BlockChangeSnapshot;
 import com.pavelet.server.history.CreativePathHistoryManager;
+import com.pavelet.server.history.PathChangeSet;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -16,22 +19,31 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -376,7 +388,7 @@ class PathBuildTaskTest {
         assertThat(placed).isEqualTo(1);
         assertThat(task.isComplete()).isTrue();
         assertThat(world.getBlockState(p1)).isEqualTo(Blocks.DIRT_PATH.defaultBlockState());
-        assertThat(com.pavelet.economy.ToolRequirementResolver.getRemainingDurability(almostBrokenShovel)).isEqualTo(0);
+        assertThat(ToolRequirementResolver.getRemainingDurability(almostBrokenShovel)).isEqualTo(0);
     }
 
     @Test
@@ -388,9 +400,9 @@ class PathBuildTaskTest {
 
         world.setBlockState(ground, Blocks.GRASS_BLOCK.defaultBlockState());
         world.setBlockState(lower, Blocks.TALL_GRASS.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+                .setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER));
         world.setBlockState(upper, Blocks.TALL_GRASS.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+                .setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER));
 
         PathBuildTask task = PathBuildTask.builder(playerId)
                 .positions(List.of(ground))
@@ -432,11 +444,11 @@ class PathBuildTaskTest {
 
         world.setBlockState(ground, Blocks.GRASS_BLOCK.defaultBlockState());
         world.setBlockState(lower, Blocks.TALL_GRASS.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+                .setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER));
         world.setBlockState(upper, Blocks.TALL_GRASS.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+                .setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER));
 
-        // Intentionally pass ONLY lower half in planned foliage — triggers dynamic partner discovery
+        // Intentionally pass ONLY lower half in planned foliage to trigger dynamic partner discovery
         PathBuildTask task = PathBuildTask.builder(playerId)
                 .positions(List.of(ground))
                 .targetStates(Map.of(ground, Blocks.COBBLESTONE.defaultBlockState()))
@@ -460,7 +472,7 @@ class PathBuildTaskTest {
         world.setBlockState(p2, Blocks.DIRT.defaultBlockState());
         world.setBlockState(p3, Blocks.DIRT.defaultBlockState());
 
-        Map<BlockPos, BlockState> targets = new java.util.LinkedHashMap<>();
+        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
         targets.put(p1, Blocks.COBBLESTONE.defaultBlockState());
         targets.put(p2, Blocks.COBBLESTONE.defaultBlockState());
         targets.put(p3, Blocks.COBBLESTONE.defaultBlockState());
@@ -506,7 +518,7 @@ class PathBuildTaskTest {
         world.setBlockState(gravelPos, Blocks.DIRT.defaultBlockState());
         world.setBlockState(cobblePos2, Blocks.DIRT.defaultBlockState());
 
-        Map<BlockPos, BlockState> targets = new java.util.LinkedHashMap<>();
+        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
         targets.put(cobblePos1, Blocks.COBBLESTONE.defaultBlockState());
         targets.put(gravelPos, Blocks.GRAVEL.defaultBlockState());
         targets.put(cobblePos2, Blocks.COBBLESTONE.defaultBlockState());
@@ -589,12 +601,12 @@ class PathBuildTaskTest {
         BlockPos ground = new BlockPos(30, 64, 30);
         BlockPos flora = ground.above();
 
-        java.util.List<BlockPos> mutationOrder = new java.util.ArrayList<>();
-        java.util.concurrent.atomic.AtomicBoolean poppedByNeighborUpdate = new java.util.concurrent.atomic.AtomicBoolean(false);
+        List<BlockPos> mutationOrder = new ArrayList<>();
+        AtomicBoolean poppedByNeighborUpdate = new AtomicBoolean(false);
 
         TestWorld neighborSimWorld = new TestWorld() {
             @Override
-            public boolean destroyBlock(BlockPos pos, boolean drop, net.minecraft.world.entity.Entity breakingEntity, int maxUpdateDepth) {
+            public boolean destroyBlock(BlockPos pos, boolean drop, Entity breakingEntity, int maxUpdateDepth) {
                 mutationOrder.add(pos.immutable());
                 return super.destroyBlock(pos, drop, breakingEntity, maxUpdateDepth);
             }
@@ -633,19 +645,19 @@ class PathBuildTaskTest {
         CreativePathHistoryManager history = CreativePathHistoryManager.getInstance();
         assertThat(history.getUndoCount(playerId)).isEqualTo(1);
         try {
-            java.lang.reflect.Field field = CreativePathHistoryManager.class.getDeclaredField("undoStacks");
+            Field field = CreativePathHistoryManager.class.getDeclaredField("undoStacks");
             field.setAccessible(true);
             @SuppressWarnings("unchecked")
-            Map<UUID, java.util.Deque<com.pavelet.server.history.PathChangeSet>> stacks =
-                    (Map<UUID, java.util.Deque<com.pavelet.server.history.PathChangeSet>>) field.get(history);
-            com.pavelet.server.history.PathChangeSet changeSet = stacks.get(playerId).peek();
+            Map<UUID, Deque<PathChangeSet>> stacks =
+                    (Map<UUID, Deque<PathChangeSet>>) field.get(history);
+            PathChangeSet changeSet = stacks.get(playerId).peek();
             assertThat(changeSet).isNotNull();
             assertThat(changeSet.changes())
-                    .extracting(com.pavelet.server.history.BlockChangeSnapshot::pos,
-                            com.pavelet.server.history.BlockChangeSnapshot::beforeState)
+                    .extracting(BlockChangeSnapshot::pos,
+                            BlockChangeSnapshot::beforeState)
                     .containsExactlyInAnyOrder(
-                            org.assertj.core.groups.Tuple.tuple(ground, Blocks.GRASS_BLOCK.defaultBlockState()),
-                            org.assertj.core.groups.Tuple.tuple(flora, Blocks.FERN.defaultBlockState())
+                            Tuple.tuple(ground, Blocks.GRASS_BLOCK.defaultBlockState()),
+                            Tuple.tuple(flora, Blocks.FERN.defaultBlockState())
                     );
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Failed to inspect undoStacks", e);

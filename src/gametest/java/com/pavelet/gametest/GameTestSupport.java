@@ -19,6 +19,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
@@ -34,8 +35,11 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Predicate;
 
@@ -50,9 +54,7 @@ public final class GameTestSupport {
 
     private GameTestSupport() {}
 
-    // ==========================================
     // Assertions
-    // ==========================================
 
     public static void assertTrue(boolean condition, String message) {
         if (!condition) {
@@ -68,7 +70,7 @@ public final class GameTestSupport {
 
     public static void assertEquals(Object expected, Object actual, String message) {
         if (!Objects.equals(expected, actual)) {
-            throw new AssertionError(message + " — expected <" + expected + "> but got <" + actual + ">");
+            throw new AssertionError(message + " - expected <" + expected + "> but got <" + actual + ">");
         }
     }
 
@@ -76,7 +78,7 @@ public final class GameTestSupport {
         String cleanHaystack = stripFormatting(haystack);
         String cleanNeedle = stripFormatting(needle);
         if (cleanHaystack == null || !cleanHaystack.contains(cleanNeedle)) {
-            throw new AssertionError(message + " — expected text containing <" + cleanNeedle
+            throw new AssertionError(message + " - expected text containing <" + cleanNeedle
                     + "> but got <" + cleanHaystack + ">");
         }
     }
@@ -96,9 +98,7 @@ public final class GameTestSupport {
         }
     }
 
-    // ==========================================
     // Screen & Widget Helpers
-    // ==========================================
 
     @SuppressWarnings("unchecked")
     public static List<Renderable> getScreenRenderables(Screen screen) {
@@ -214,7 +214,7 @@ public final class GameTestSupport {
                 }
             }
         }
-        matches.sort(java.util.Comparator.comparingInt(AbstractWidget::getX));
+        matches.sort(Comparator.comparingInt(AbstractWidget::getX));
         return matches;
     }
 
@@ -305,9 +305,7 @@ public final class GameTestSupport {
         return labels;
     }
 
-    // ==========================================
     // HUD Reflection Helpers
-    // ==========================================
 
     public static String getHudOverlayText(ClientGameTestContext context) {
         return context.computeOnClient(GameTestSupport::readOverlayMessageOnClient);
@@ -347,9 +345,7 @@ public final class GameTestSupport {
         context.runOnClient(client -> PaveletHudOverlay.setNotificationExpiry(0L));
     }
 
-    // ==========================================
     // World & Server Synchronization Helpers
-    // ==========================================
 
     public static void syncPackets(TestServerConnection connection) {
         connection.waitForServerboundPackets();
@@ -495,7 +491,7 @@ public final class GameTestSupport {
     public static int[] countFinalizedGizmoLinesAndQuads(ClientGameTestContext context) {
         return context.computeOnClient(client -> {
             try {
-                Field finalizedField = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredField("finalizedGizmos");
+                Field finalizedField = LevelRenderer.class.getDeclaredField("finalizedGizmos");
                 finalizedField.setAccessible(true);
                 Object finalized = finalizedField.get(client.levelRenderer);
                 if (finalized == null) {
@@ -504,7 +500,7 @@ public final class GameTestSupport {
                 int linesTotal = 0;
                 int quadsTotal = 0;
                 for (String accessor : new String[]{"standardPrimitives", "alwaysOnTopPrimitives"}) {
-                    java.lang.reflect.Method m = finalized.getClass().getDeclaredMethod(accessor);
+                    Method m = finalized.getClass().getDeclaredMethod(accessor);
                     m.setAccessible(true);
                     Object primitives = m.invoke(finalized);
                     if (primitives == null) {
@@ -517,9 +513,9 @@ public final class GameTestSupport {
                         if (group == null) {
                             continue;
                         }
-                        java.lang.reflect.Method linesMethod = group.getClass().getDeclaredMethod("lines");
+                        Method linesMethod = group.getClass().getDeclaredMethod("lines");
                         linesMethod.setAccessible(true);
-                        java.lang.reflect.Method quadsMethod = group.getClass().getDeclaredMethod("quads");
+                        Method quadsMethod = group.getClass().getDeclaredMethod("quads");
                         quadsMethod.setAccessible(true);
                         List<?> lines = (List<?>) linesMethod.invoke(group);
                         List<?> quads = (List<?>) quadsMethod.invoke(group);
@@ -600,9 +596,9 @@ public final class GameTestSupport {
     }
 
     public static boolean chatContainsText(ClientGameTestContext context, String substring) {
-        String needle = stripFormatting(substring).toLowerCase(java.util.Locale.ROOT);
+        String needle = stripFormatting(substring).toLowerCase(Locale.ROOT);
         for (Component msg : getClientChatMessages(context)) {
-            if (stripFormatting(msg.getString()).toLowerCase(java.util.Locale.ROOT).contains(needle)) {
+            if (stripFormatting(msg.getString()).toLowerCase(Locale.ROOT).contains(needle)) {
                 return true;
             }
         }

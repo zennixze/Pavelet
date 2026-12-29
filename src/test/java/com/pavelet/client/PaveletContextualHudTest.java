@@ -1,20 +1,32 @@
 package com.pavelet.client;
 
+import com.pavelet.client.gui.PaletteRowRenderer;
 import com.pavelet.client.hud.MaterialCostEstimator;
 import com.pavelet.client.hud.PaveletContextualHud;
+import com.pavelet.client.hud.PaveletTooltipHandler;
+import com.pavelet.data.attachment.PlayerPaveletData;
+import com.pavelet.data.preset.PaletteEntry;
+import com.pavelet.data.preset.PathPresetManager;
+import com.pavelet.data.preset.PlacementZone;
 import com.pavelet.economy.ToolRequirementResolver;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -139,18 +151,18 @@ class PaveletContextualHudTest {
     @Test
     @DisplayName("formatTargetBlockHint shows zero-packet hotbar slot numbers, inventory fallback, and missing states")
     void testFormatTargetBlockHint() {
-        net.minecraft.world.SimpleContainer inv = new net.minecraft.world.SimpleContainer(36);
-        inv.setItem(0, new net.minecraft.world.item.ItemStack(Items.IRON_SHOVEL));
-        inv.setItem(2, new net.minecraft.world.item.ItemStack(Items.COBBLESTONE, 32));
-        inv.setItem(4, new net.minecraft.world.item.ItemStack(Items.DIRT, 16));
-        inv.setItem(12, new net.minecraft.world.item.ItemStack(Items.GRAVEL, 16));
+        SimpleContainer inv = new SimpleContainer(36);
+        inv.setItem(0, new ItemStack(Items.IRON_SHOVEL));
+        inv.setItem(2, new ItemStack(Items.COBBLESTONE, 32));
+        inv.setItem(4, new ItemStack(Items.DIRT, 16));
+        inv.setItem(12, new ItemStack(Items.GRAVEL, 16));
 
-        var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState();
-        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
-        var cobble = net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState();
-        var gravel = net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState();
-        var sand = net.minecraft.world.level.block.Blocks.SAND.defaultBlockState();
-        var dirtPath = net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState();
+        var grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        var stone = Blocks.STONE.defaultBlockState();
+        var cobble = Blocks.COBBLESTONE.defaultBlockState();
+        var gravel = Blocks.GRAVEL.defaultBlockState();
+        var sand = Blocks.SAND.defaultBlockState();
+        var dirtPath = Blocks.DIRT_PATH.defaultBlockState();
 
         // Hotbar block (slot index 2 -> human Slot 3)
         assertThat(PaveletContextualHud.formatTargetBlockHint(inv, grass, cobble).getString())
@@ -162,18 +174,18 @@ class PaveletContextualHudTest {
         assertThat(PaveletContextualHud.formatTargetBlockHint(inv, stone, dirtPath).getString())
                 .contains("Dirt Path").contains("(Dirt • Slot 5)");
         // Non-convertible dirt_path over AIR hole -> dirt on slot 4 -> Dirt • Slot 5, or direct Dirt Path slot when held
-        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var air = Blocks.AIR.defaultBlockState();
         assertThat(PaveletContextualHud.formatTargetBlockHint(inv, air, dirtPath).getString())
                 .contains("Dirt Path").contains("(Dirt • Slot 5)");
-        net.minecraft.world.SimpleContainer invDirtInMain = new net.minecraft.world.SimpleContainer(36);
-        invDirtInMain.setItem(14, new net.minecraft.world.item.ItemStack(Items.DIRT, 16));
+        SimpleContainer invDirtInMain = new SimpleContainer(36);
+        invDirtInMain.setItem(14, new ItemStack(Items.DIRT, 16));
         assertThat(PaveletContextualHud.formatTargetBlockHint(invDirtInMain, air, dirtPath).getString())
                 .contains("Dirt Path").contains("(Dirt in Inv)");
-        net.minecraft.world.SimpleContainer invDirtPathInMain = new net.minecraft.world.SimpleContainer(36);
-        invDirtPathInMain.setItem(14, new net.minecraft.world.item.ItemStack(Items.DIRT_PATH, 16));
+        SimpleContainer invDirtPathInMain = new SimpleContainer(36);
+        invDirtPathInMain.setItem(14, new ItemStack(Items.DIRT_PATH, 16));
         assertThat(PaveletContextualHud.formatTargetBlockHint(invDirtPathInMain, air, dirtPath).getString())
                 .contains("Dirt Path").contains("(In Inv)");
-        assertThat(PaveletContextualHud.formatTargetBlockHint(new net.minecraft.world.SimpleContainer(36), air, dirtPath).getString())
+        assertThat(PaveletContextualHud.formatTargetBlockHint(new SimpleContainer(36), air, dirtPath).getString())
                 .contains("Dirt Path").contains("(Need Dirt)");
         // Present only in main inventory (slot 12) -> In Inv
         assertThat(PaveletContextualHud.formatTargetBlockHint(inv, grass, gravel).getString())
@@ -186,14 +198,14 @@ class PaveletContextualHudTest {
                 .contains("Target: ").contains("Cobblestone").doesNotContain("Slot");
 
         // Shovel only in main inventory (slot 15) vs missing shovel
-        net.minecraft.world.SimpleContainer invNoHotbarShovel = new net.minecraft.world.SimpleContainer(36);
-        net.minecraft.world.item.ItemStack invShovel = new net.minecraft.world.item.ItemStack(Items.WOODEN_SHOVEL);
+        SimpleContainer invNoHotbarShovel = new SimpleContainer(36);
+        ItemStack invShovel = new ItemStack(Items.WOODEN_SHOVEL);
         invShovel.set(DataComponents.MAX_DAMAGE, 59);
         invShovel.set(DataComponents.DAMAGE, 0);
         invNoHotbarShovel.setItem(15, invShovel);
         assertThat(PaveletContextualHud.formatTargetBlockHint(invNoHotbarShovel, grass, dirtPath).getString())
                 .contains("(Shovel in Inv)");
-        assertThat(PaveletContextualHud.formatTargetBlockHint(new net.minecraft.world.SimpleContainer(36), grass, dirtPath).getString())
+        assertThat(PaveletContextualHud.formatTargetBlockHint(new SimpleContainer(36), grass, dirtPath).getString())
                 .contains("(Need Shovel)");
     }
 
@@ -211,41 +223,41 @@ class PaveletContextualHudTest {
         assertThat(PaveletContextualHud.formatReadyActionHint(true, true, true).getString()).isEmpty();
 
         // Bound tool tooltip appends 1 line for bound tool and skips unrelated items
-        var dataOff = com.pavelet.data.attachment.PlayerPaveletData.DEFAULT;
+        var dataOff = PlayerPaveletData.DEFAULT;
         var dataOn = dataOff.withEnabled(true);
-        java.util.List<net.minecraft.network.chat.Component> shovelLines = new java.util.ArrayList<>();
-        com.pavelet.client.hud.PaveletTooltipHandler.appendBoundToolTooltip(
-                new net.minecraft.world.item.ItemStack(Items.WOODEN_SHOVEL), dataOff, "K", shovelLines);
+        List<Component> shovelLines = new ArrayList<>();
+        PaveletTooltipHandler.appendBoundToolTooltip(
+                new ItemStack(Items.WOODEN_SHOVEL), dataOff, "K", shovelLines);
         assertThat(shovelLines).hasSize(1);
         assertThat(shovelLines.get(0).getString()).contains("OFF").contains("[K]: Menu");
 
-        java.util.List<net.minecraft.network.chat.Component> shovelOnLines = new java.util.ArrayList<>();
-        com.pavelet.client.hud.PaveletTooltipHandler.appendBoundToolTooltip(
-                new net.minecraft.world.item.ItemStack(Items.WOODEN_SHOVEL), dataOn, null, shovelOnLines);
+        List<Component> shovelOnLines = new ArrayList<>();
+        PaveletTooltipHandler.appendBoundToolTooltip(
+                new ItemStack(Items.WOODEN_SHOVEL), dataOn, null, shovelOnLines);
         assertThat(shovelOnLines).hasSize(1);
         assertThat(shovelOnLines.get(0).getString())
                 .contains("ON")
                 .contains("/pvl menu")
                 .doesNotContain("/pvl menu: Menu");
 
-        java.util.List<net.minecraft.network.chat.Component> unrelatedLines = new java.util.ArrayList<>();
-        com.pavelet.client.hud.PaveletTooltipHandler.appendBoundToolTooltip(
-                new net.minecraft.world.item.ItemStack(Items.DIAMOND_PICKAXE), dataOn, "K", unrelatedLines);
+        List<Component> unrelatedLines = new ArrayList<>();
+        PaveletTooltipHandler.appendBoundToolTooltip(
+                new ItemStack(Items.DIAMOND_PICKAXE), dataOn, "K", unrelatedLines);
         assertThat(unrelatedLines).isEmpty();
 
         // Palette weight share tooltip reflects smooth radial proportions and updates accurately when sibling entries change
-        var palette = new java.util.ArrayList<>(com.pavelet.data.preset.PathPresetManager.FALLBACK_PRESET.palette());
-        double coreShareBefore = com.pavelet.client.gui.PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, 0);
-        double borderShare = com.pavelet.client.gui.PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, palette.size() - 1);
+        var palette = new ArrayList<>(PathPresetManager.FALLBACK_PRESET.palette());
+        double coreShareBefore = PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, 0);
+        double borderShare = PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, palette.size() - 1);
         assertThat(coreShareBefore).isBetween(70.0, 78.0);
         assertThat(borderShare).isGreaterThan(50.0);
-        assertThat(com.pavelet.client.gui.PaletteRowRenderer.formatWeightTooltip(palette, 0).getString())
+        assertThat(PaletteRowRenderer.formatWeightTooltip(palette, 0).getString())
                 .contains("CORE").contains("%");
 
         // Changing a sibling entry's zone/weight immediately shifts row 0's recalculated share
         var row1 = palette.get(1);
-        palette.set(1, new com.pavelet.data.preset.PaletteEntry(row1.blockId(), 100.0, com.pavelet.data.preset.PlacementZone.CORE));
-        double coreShareAfter = com.pavelet.client.gui.PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, 0);
+        palette.set(1, new PaletteEntry(row1.blockId(), 100.0, PlacementZone.CORE));
+        double coreShareAfter = PaletteRowRenderer.computeZoneEffectiveSharePercent(palette, 0);
         assertThat(coreShareAfter).isLessThan(coreShareBefore);
     }
 }

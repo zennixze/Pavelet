@@ -7,6 +7,10 @@ import com.pavelet.scanner.TestWorld;
 import com.pavelet.server.session.ServerWaypointSession;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
@@ -32,10 +36,10 @@ class PathBuildQueueTest {
     static void initMinecraft() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        net.minecraft.core.component.DataComponentMap defaultComponents = net.minecraft.core.component.DataComponentMap.builder()
-                .set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 99).build();
-        for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
-            net.minecraft.core.Holder.Reference<net.minecraft.world.item.Item> holder = item.builtInRegistryHolder();
+        DataComponentMap defaultComponents = DataComponentMap.builder()
+                .set(DataComponents.MAX_STACK_SIZE, 99).build();
+        for (Item item : BuiltInRegistries.ITEM) {
+            Holder.Reference<Item> holder = item.builtInRegistryHolder();
             if (holder != null && !holder.areComponentsBound()) holder.bindComponents(defaultComponents);
         }
     }

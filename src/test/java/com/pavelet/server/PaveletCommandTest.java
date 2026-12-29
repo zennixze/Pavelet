@@ -2,15 +2,19 @@ package com.pavelet.server;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.tree.CommandNode;
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.server.command.PaveletCommand;
+import com.pavelet.server.session.ServerWaypointSession;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -25,9 +29,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PaveletCommandTest {
 
@@ -190,8 +196,8 @@ class PaveletCommandTest {
 
         ParseResults<CommandSourceStack> userParse = dispatcher.parse("pavelet reload", userSource);
         assertThat(userParse.getContext().getNodes().stream().noneMatch(n -> n.getNode().getName().equals("reload"))).isTrue();
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> dispatcher.execute("pavelet reload", userSource))
-                .isInstanceOf(com.mojang.brigadier.exceptions.CommandSyntaxException.class);
+        assertThatThrownBy(() -> dispatcher.execute("pavelet reload", userSource))
+                .isInstanceOf(CommandSyntaxException.class);
     }
 
     @Test
@@ -219,41 +225,41 @@ class PaveletCommandTest {
     @Test
     @DisplayName("Admin config defaultTool subcommand is protected by permission check and updates server default")
     void testConfigDefaultTool() throws Exception {
-        String prev = com.pavelet.config.PaveletConfig.getInstance().defaultTool;
+        String prev = PaveletConfig.getInstance().defaultTool;
         try {
             ParseResults<CommandSourceStack> adminParse = dispatcher.parse("pavelet config defaultTool minecraft:iron_shovel", adminSource);
             assertThat(adminParse.getExceptions()).isEmpty();
 
             ParseResults<CommandSourceStack> userParse = dispatcher.parse("pavelet config defaultTool minecraft:iron_shovel", userSource);
             assertThat(userParse.getContext().getNodes().stream().noneMatch(n -> n.getNode().getName().equals("defaultTool"))).isTrue();
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> dispatcher.execute("pavelet config defaultTool minecraft:iron_shovel", userSource))
-                    .isInstanceOf(com.mojang.brigadier.exceptions.CommandSyntaxException.class);
+            assertThatThrownBy(() -> dispatcher.execute("pavelet config defaultTool minecraft:iron_shovel", userSource))
+                    .isInstanceOf(CommandSyntaxException.class);
 
             int result = dispatcher.execute("pavelet config defaultTool minecraft:iron_shovel", adminSource);
             assertThat(result).isEqualTo(1);
-            assertThat(com.pavelet.config.PaveletConfig.getInstance().defaultTool).isEqualTo("minecraft:iron_shovel");
+            assertThat(PaveletConfig.getInstance().defaultTool).isEqualTo("minecraft:iron_shovel");
         } finally {
-            com.pavelet.config.PaveletConfig.getInstance().defaultTool = prev;
-            com.pavelet.config.PaveletConfig.save();
+            PaveletConfig.getInstance().defaultTool = prev;
+            PaveletConfig.save();
         }
     }
 
     @Test
     @DisplayName("Admin reload preserves active player waypoint sessions")
     void testReloadPreservesActiveWaypointSessions() throws Exception {
-        java.util.UUID playerId = java.util.UUID.randomUUID();
-        var session = com.pavelet.server.session.ServerWaypointSession.getSession(playerId);
+        UUID playerId = UUID.randomUUID();
+        var session = ServerWaypointSession.getSession(playerId);
         try {
             session.clearWaypoints();
-            session.addWaypointWithStatus(new net.minecraft.core.BlockPos(0, 64, 0));
-            session.addWaypointWithStatus(new net.minecraft.core.BlockPos(10, 64, 0));
+            session.addWaypointWithStatus(new BlockPos(0, 64, 0));
+            session.addWaypointWithStatus(new BlockPos(10, 64, 0));
             assertThat(session.size()).isEqualTo(2);
 
             int result = dispatcher.execute("pavelet reload", adminSource);
             assertThat(result).isEqualTo(1);
-            assertThat(com.pavelet.server.session.ServerWaypointSession.getSession(playerId).size()).isEqualTo(2);
+            assertThat(ServerWaypointSession.getSession(playerId).size()).isEqualTo(2);
         } finally {
-            com.pavelet.server.session.ServerWaypointSession.removeSession(playerId);
+            ServerWaypointSession.removeSession(playerId);
         }
     }
 
@@ -281,14 +287,14 @@ class PaveletCommandTest {
     @Test
     @DisplayName("Admin config defaultTool rejects minecraft:air and preserves previous default")
     void testConfigDefaultToolRejectsAir() throws Exception {
-        String prev = com.pavelet.config.PaveletConfig.getInstance().defaultTool;
+        String prev = PaveletConfig.getInstance().defaultTool;
         try {
             int res = dispatcher.execute("pavelet config defaultTool minecraft:air", adminSource);
             assertThat(res).isEqualTo(0);
-            assertThat(com.pavelet.config.PaveletConfig.getInstance().defaultTool).isEqualTo(prev);
+            assertThat(PaveletConfig.getInstance().defaultTool).isEqualTo(prev);
         } finally {
-            com.pavelet.config.PaveletConfig.getInstance().defaultTool = prev;
-            com.pavelet.config.PaveletConfig.save();
+            PaveletConfig.getInstance().defaultTool = prev;
+            PaveletConfig.save();
         }
     }
 }

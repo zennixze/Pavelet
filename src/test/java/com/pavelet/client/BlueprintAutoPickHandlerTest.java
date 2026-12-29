@@ -1,27 +1,36 @@
 package com.pavelet.client;
 
 import com.pavelet.client.interaction.BlueprintAutoPickHandler;
+import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PlacementZone;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -154,15 +163,15 @@ class BlueprintAutoPickHandlerTest {
     @Test
     @DisplayName("resolveHotbarSlotForTarget picks shovel on soil and dirt on stone for dirt_path targets")
     void testResolveHotbarSlotForTargetDirtPath() {
-        net.minecraft.world.SimpleContainer inv = new net.minecraft.world.SimpleContainer(36);
+        SimpleContainer inv = new SimpleContainer(36);
         inv.setItem(1, new ItemStack(Items.IRON_SHOVEL));
         inv.setItem(3, new ItemStack(Items.DIRT, 32));
         inv.setItem(6, new ItemStack(Items.COBBLESTONE, 64));
 
-        var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState();
-        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
-        var dirtPath = net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState();
-        var cobble = net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState();
+        var grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        var stone = Blocks.STONE.defaultBlockState();
+        var dirtPath = Blocks.DIRT_PATH.defaultBlockState();
+        var cobble = Blocks.COBBLESTONE.defaultBlockState();
 
         // dirt_path over grass -> shovel (slot 1)
         assertThat(BlueprintAutoPickHandler.resolveHotbarSlotForTarget(inv, grass, dirtPath)).isEqualTo(1);
@@ -172,7 +181,7 @@ class BlueprintAutoPickHandlerTest {
         assertThat(BlueprintAutoPickHandler.resolveHotbarSlotForTarget(inv, grass, cobble)).isEqualTo(6);
 
         // dirt_path over AIR when player carries direct dirt_path block (Creative) -> direct slot, else dirt fallback
-        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var air = Blocks.AIR.defaultBlockState();
         assertThat(BlueprintAutoPickHandler.resolveHotbarSlotForTarget(inv, air, dirtPath)).isEqualTo(3);
         inv.setItem(5, new ItemStack(Items.DIRT_PATH, 16));
         assertThat(BlueprintAutoPickHandler.resolveHotbarSlotForTarget(inv, air, dirtPath)).isEqualTo(5);
@@ -181,76 +190,76 @@ class BlueprintAutoPickHandlerTest {
     @Test
     @DisplayName("resolvePlannedTargetPos resolves dug-out AIR placement holes via hitPos.relative(direction)")
     void testResolvePlannedTargetPosForAirHoleAndSolidGround() {
-        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-        var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState();
-        var dirt = net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState();
-        var cobble = net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState();
-        var gravel = net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState();
+        var air = Blocks.AIR.defaultBlockState();
+        var grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        var dirt = Blocks.DIRT.defaultBlockState();
+        var cobble = Blocks.COBBLESTONE.defaultBlockState();
+        var gravel = Blocks.GRAVEL.defaultBlockState();
 
-        var holePos = new net.minecraft.core.BlockPos(5, 64, 0);
-        var floorBelowHole = new net.minecraft.core.BlockPos(5, 63, 0);
-        var neighborWall = new net.minecraft.core.BlockPos(4, 64, 0);
+        var holePos = new BlockPos(5, 64, 0);
+        var floorBelowHole = new BlockPos(5, 63, 0);
+        var neighborWall = new BlockPos(4, 64, 0);
 
-        java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> planned =
-                java.util.Map.of(holePos, cobble, neighborWall, gravel);
-        java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> world =
-                new java.util.HashMap<>();
+        Map<BlockPos, BlockState> planned =
+                Map.of(holePos, cobble, neighborWall, gravel);
+        Map<BlockPos, BlockState> world =
+                new HashMap<>();
         world.put(floorBelowHole, dirt);
         world.put(holePos, air);
         world.put(neighborWall, grass);
 
         // 1. Aiming at the dirt floor underneath a broken AIR hole -> resolves to holePos (5, 64, 0)
         assertThat(BlueprintAutoPickHandler.resolvePlannedTargetPos(
-                planned, floorBelowHole, net.minecraft.core.Direction.UP, world::get))
+                planned, floorBelowHole, Direction.UP, world::get))
                 .isEqualTo(holePos);
 
         // 2. Aiming at the side wall facing into the broken AIR hole -> resolves to holePos (5, 64, 0)
         assertThat(BlueprintAutoPickHandler.resolvePlannedTargetPos(
-                planned, neighborWall, net.minecraft.core.Direction.EAST, world::get))
+                planned, neighborWall, Direction.EAST, world::get))
                 .isEqualTo(holePos);
 
         // 3. Aiming at the TOP of intact unbuilt grass neighbor -> resolves to neighborWall (4, 64, 0)
         assertThat(BlueprintAutoPickHandler.resolvePlannedTargetPos(
-                planned, neighborWall, net.minecraft.core.Direction.UP, world::get))
+                planned, neighborWall, Direction.UP, world::get))
                 .isEqualTo(neighborWall);
 
         // 4. Once holePos is built with cobblestone -> returns null when aiming at floor below it
         world.put(holePos, cobble);
         assertThat(BlueprintAutoPickHandler.resolvePlannedTargetPos(
-                planned, floorBelowHole, net.minecraft.core.Direction.UP, world::get))
+                planned, floorBelowHole, Direction.UP, world::get))
                 .isNull();
 
         // 5. Aiming at replaceable short_grass at hitPos resolves hitPos directly (even if adjacent slot is an AIR hole)
-        var grassPlantPos = new net.minecraft.core.BlockPos(6, 64, 0);
-        var adjacentAirHole = new net.minecraft.core.BlockPos(7, 64, 0);
-        java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> replaceablePlanned =
-                java.util.Map.of(grassPlantPos, cobble, adjacentAirHole, gravel);
-        java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> replaceableWorld =
-                new java.util.HashMap<>();
-        replaceableWorld.put(grassPlantPos, net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState());
+        var grassPlantPos = new BlockPos(6, 64, 0);
+        var adjacentAirHole = new BlockPos(7, 64, 0);
+        Map<BlockPos, BlockState> replaceablePlanned =
+                Map.of(grassPlantPos, cobble, adjacentAirHole, gravel);
+        Map<BlockPos, BlockState> replaceableWorld =
+                new HashMap<>();
+        replaceableWorld.put(grassPlantPos, Blocks.SHORT_GRASS.defaultBlockState());
         replaceableWorld.put(adjacentAirHole, air);
         assertThat(BlueprintAutoPickHandler.resolvePlannedTargetPos(
-                replaceablePlanned, grassPlantPos, net.minecraft.core.Direction.EAST, replaceableWorld::get))
+                replaceablePlanned, grassPlantPos, Direction.EAST, replaceableWorld::get))
                 .isEqualTo(grassPlantPos);
 
         // 6. Aiming at a non-planned fence next to a SOLID unbuilt planned block returns null (does not hijack hotbar)
-        var fencePos = new net.minecraft.core.BlockPos(3, 64, 0);
-        world.put(fencePos, net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState());
+        var fencePos = new BlockPos(3, 64, 0);
+        world.put(fencePos, Blocks.OAK_FENCE.defaultBlockState());
         assertThat(BlueprintAutoPickHandler.resolvePlannedTargetPos(
-                planned, fencePos, net.minecraft.core.Direction.EAST, world::get))
+                planned, fencePos, Direction.EAST, world::get))
                 .isNull();
 
         // 7. Sideways rotated pillar matching target block type counts as built -> returns null
-        var basaltPos = new net.minecraft.core.BlockPos(8, 64, 0);
-        var defaultBasalt = net.minecraft.world.level.block.Blocks.BASALT.defaultBlockState();
+        var basaltPos = new BlockPos(8, 64, 0);
+        var defaultBasalt = Blocks.BASALT.defaultBlockState();
         var sidewaysBasalt = defaultBasalt.setValue(
-                net.minecraft.world.level.block.RotatedPillarBlock.AXIS,
-                net.minecraft.core.Direction.Axis.Z
+                RotatedPillarBlock.AXIS,
+                Direction.Axis.Z
         );
         assertThat(BlueprintAutoPickHandler.resolvePlannedTargetPos(
-                java.util.Map.of(basaltPos, defaultBasalt),
+                Map.of(basaltPos, defaultBasalt),
                 basaltPos.below(),
-                net.minecraft.core.Direction.UP,
+                Direction.UP,
                 pos -> pos.equals(basaltPos) ? sidewaysBasalt : dirt
         )).isNull();
     }
@@ -258,7 +267,7 @@ class BlueprintAutoPickHandlerTest {
     @Test
     @DisplayName("findMatchingHotbarSlot finds items in hotbar (slots 0-8) and ignores main inventory (slots 9-35)")
     void testFindMatchingHotbarSlot() {
-        net.minecraft.world.SimpleContainer inventory = new net.minecraft.world.SimpleContainer(36);
+        SimpleContainer inventory = new SimpleContainer(36);
 
         // Null and air checks
         assertThat(BlueprintAutoPickHandler.findMatchingHotbarSlot(null, Items.DIRT)).isEqualTo(-1);
@@ -303,15 +312,15 @@ class BlueprintAutoPickHandlerTest {
     @DisplayName("isVisualBlueprintOnly enforces visual mode on non-Pavelet servers and when server disables Survival auto-build")
     void testVisualBlueprintOnlyGate() {
         // Non-Pavelet server: always visual blueprint (even in Creative)
-        assertThat(com.pavelet.client.network.PaveletServerState.isVisualBlueprintOnly(true, false, true)).isTrue();
-        assertThat(com.pavelet.client.network.PaveletServerState.isVisualBlueprintOnly(true, true, true)).isTrue();
+        assertThat(PaveletServerState.isVisualBlueprintOnly(true, false, true)).isTrue();
+        assertThat(PaveletServerState.isVisualBlueprintOnly(true, true, true)).isTrue();
 
         // Pavelet server with allowSurvivalAutoBuild=true: full server mode
-        assertThat(com.pavelet.client.network.PaveletServerState.isVisualBlueprintOnly(false, false, true)).isFalse();
-        assertThat(com.pavelet.client.network.PaveletServerState.isVisualBlueprintOnly(false, true, true)).isFalse();
+        assertThat(PaveletServerState.isVisualBlueprintOnly(false, false, true)).isFalse();
+        assertThat(PaveletServerState.isVisualBlueprintOnly(false, true, true)).isFalse();
 
         // Pavelet server with allowSurvivalAutoBuild=false: Survival forced to visual blueprint, Creative still allowed
-        assertThat(com.pavelet.client.network.PaveletServerState.isVisualBlueprintOnly(false, false, false)).isTrue();
-        assertThat(com.pavelet.client.network.PaveletServerState.isVisualBlueprintOnly(false, true, false)).isFalse();
+        assertThat(PaveletServerState.isVisualBlueprintOnly(false, false, false)).isTrue();
+        assertThat(PaveletServerState.isVisualBlueprintOnly(false, true, false)).isFalse();
     }
 }

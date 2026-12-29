@@ -26,10 +26,10 @@ public final class PaveletClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         LOGGER.info("[Pavelet GameTest] Starting full Fabric Client GameTest suite...");
 
-        // 1. Session A — Main Menu & 4-Tab Native GUI (out-of-world)
+        // 1. Session A: Main Menu & 4-Tab Native GUI (out-of-world)
         GuiClientGameTests.runMainMenuGuiSuite(context);
 
-        // 2. Sessions B, C, D, E — Singleplayer flat world
+        // 2. Sessions B, C, D, E: Singleplayer flat world
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             TestServerContext server = singleplayer.getServer();
             TestServerConnection connection = singleplayer.getConnection();
@@ -52,7 +52,7 @@ public final class PaveletClientGameTest implements FabricClientGameTest {
         resetConfigDefaults(context);
         context.waitTicks(2);
 
-        // 3. Session G — Dedicated Server (remote GUI read-only locks, console reload, reconnect handshake)
+        // 3. Session G: Dedicated Server (remote GUI read-only locks, console reload, reconnect handshake)
         DedicatedServerClientGameTests.runDedicatedServerSuite(context);
 
         LOGGER.info("[Pavelet GameTest] ALL CLIENT GAMETEST SUITES PASSED!");

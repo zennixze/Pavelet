@@ -2,9 +2,12 @@ package com.pavelet.client.session;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -118,12 +121,12 @@ class BlueprintProgressTrackerTest {
     void testIsBlockMatchingTargetRotatedPillarsAndSnowyVariants() {
         BlockState defaultBasalt = Blocks.BASALT.defaultBlockState();
         BlockState sidewaysBasalt = defaultBasalt.setValue(
-                net.minecraft.world.level.block.RotatedPillarBlock.AXIS,
-                net.minecraft.core.Direction.Axis.X
+                RotatedPillarBlock.AXIS,
+                Direction.Axis.X
         );
         BlockState defaultGrass = Blocks.GRASS_BLOCK.defaultBlockState();
         BlockState snowyGrass = defaultGrass.setValue(
-                net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY,
+                BlockStateProperties.SNOWY,
                 true
         );
 

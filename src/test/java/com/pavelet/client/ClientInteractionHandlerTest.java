@@ -1,13 +1,19 @@
 package com.pavelet.client;
 
 import com.pavelet.client.interaction.ClientInteractionHandler;
+import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
+import com.pavelet.network.s2c.SyncServerConfigPayload;
+import com.pavelet.server.session.ServerWaypointSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,7 +43,7 @@ class ClientInteractionHandlerTest {
     @Test
     @DisplayName("isValidNextWaypoint enforces maxSegmentLength and maxTotalPathLength")
     void testValidNextWaypointEnforcesLengthLimits() {
-        com.pavelet.config.PaveletConfig config = com.pavelet.config.PaveletConfig.getInstance();
+        PaveletConfig config = PaveletConfig.getInstance();
         int origSeg = config.maxSegmentLength;
         int origTotal = config.maxTotalPathLength;
         try {
@@ -128,49 +134,49 @@ class ClientInteractionHandlerTest {
         ClientInteractionHandler.resetClientData();
         PlayerPaveletData reset = ClientInteractionHandler.getPlayerData(null);
         assertThat(reset.activePreset()).isEqualTo(PlayerPaveletData.DEFAULT_PRESET);
-        assertThat(reset.radiusOverride()).isEqualTo(com.pavelet.config.PaveletConfig.getInstance().defaultRadius);
+        assertThat(reset.radiusOverride()).isEqualTo(PaveletConfig.getInstance().defaultRadius);
         assertThat(reset.boundTool()).isEqualTo(PlayerPaveletData.DEFAULT_BOUND_TOOL);
     }
 
     @Test
     @DisplayName("toggleBlueprintStencilLock requires >=2 waypoints to lock and unlocks cleanly on second call")
     void testToggleBlueprintStencilLock() {
-        com.pavelet.client.network.PaveletServerState.setStencilLocked(false);
+        PaveletServerState.setStencilLocked(false);
         assertThat(ClientInteractionHandler.toggleBlueprintStencilLock(1)).isFalse();
-        assertThat(com.pavelet.client.network.PaveletServerState.isStencilLocked()).isFalse();
+        assertThat(PaveletServerState.isStencilLocked()).isFalse();
 
         assertThat(ClientInteractionHandler.toggleBlueprintStencilLock(2)).isTrue();
-        assertThat(com.pavelet.client.network.PaveletServerState.isStencilLocked()).isTrue();
+        assertThat(PaveletServerState.isStencilLocked()).isTrue();
 
         assertThat(ClientInteractionHandler.toggleBlueprintStencilLock(2)).isTrue();
-        assertThat(com.pavelet.client.network.PaveletServerState.isStencilLocked()).isFalse();
+        assertThat(PaveletServerState.isStencilLocked()).isFalse();
     }
 
     @Test
     @DisplayName("validateNextWaypointEffective enforces synced remote server limits over local config")
     void testValidateNextWaypointEffectiveUsesSyncedServerConfig() {
         try {
-            com.pavelet.client.network.PaveletServerState.setMode(com.pavelet.client.network.PaveletServerState.Mode.FULL_SERVER);
-            com.pavelet.config.PaveletConfig serverCfg = new com.pavelet.config.PaveletConfig();
+            PaveletServerState.setMode(PaveletServerState.Mode.FULL_SERVER);
+            PaveletConfig serverCfg = new PaveletConfig();
             serverCfg.maxSegmentLength = 10;
             serverCfg.maxTotalPathLength = 15;
-            com.pavelet.client.network.PaveletServerState.setSyncedServerConfig(
-                    com.pavelet.network.s2c.SyncServerConfigPayload.fromConfig(serverCfg)
+            PaveletServerState.setSyncedServerConfig(
+                    SyncServerConfigPayload.fromConfig(serverCfg)
             );
 
             var statusTooLongSeg = ClientInteractionHandler.validateNextWaypointEffective(
-                    java.util.List.of(new BlockPos(0, 64, 0)),
+                    List.of(new BlockPos(0, 64, 0)),
                     new BlockPos(12, 64, 0)
             );
-            assertThat(statusTooLongSeg).isEqualTo(com.pavelet.server.session.ServerWaypointSession.AddWaypointStatus.SEGMENT_TOO_LONG);
+            assertThat(statusTooLongSeg).isEqualTo(ServerWaypointSession.AddWaypointStatus.SEGMENT_TOO_LONG);
 
             var statusTotalExceeded = ClientInteractionHandler.validateNextWaypointEffective(
-                    java.util.List.of(new BlockPos(0, 64, 0), new BlockPos(9, 64, 0)),
+                    List.of(new BlockPos(0, 64, 0), new BlockPos(9, 64, 0)),
                     new BlockPos(18, 64, 0)
             );
-            assertThat(statusTotalExceeded).isEqualTo(com.pavelet.server.session.ServerWaypointSession.AddWaypointStatus.TOTAL_LENGTH_EXCEEDED);
+            assertThat(statusTotalExceeded).isEqualTo(ServerWaypointSession.AddWaypointStatus.TOTAL_LENGTH_EXCEEDED);
         } finally {
-            com.pavelet.client.network.PaveletServerState.clearSyncedServerConfig();
+            PaveletServerState.clearSyncedServerConfig();
         }
     }
 
@@ -180,9 +186,9 @@ class ClientInteractionHandlerTest {
         ClientInteractionHandler.resetPendingBuildConfirm();
         Identifier preset = Identifier.fromNamespaceAndPath("pavelet", "rustic_dirt_path");
         int fp1 = ClientInteractionHandler.computeBuildConfirmFingerprint(
-                java.util.List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)), preset, 3);
+                List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)), preset, 3);
         int fp2 = ClientInteractionHandler.computeBuildConfirmFingerprint(
-                java.util.List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)), preset, 4);
+                List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)), preset, 4);
 
         // When confirmBeforeBuild is OFF, first press succeeds immediately
         assertThat(ClientInteractionHandler.consumeOrArmBuildConfirm(false, fp1, 1_000L)).isTrue();

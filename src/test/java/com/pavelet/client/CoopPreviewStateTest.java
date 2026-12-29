@@ -2,14 +2,18 @@ package com.pavelet.client;
 
 import com.pavelet.client.render.PaveletCoopRenderer;
 import com.pavelet.network.s2c.SyncCoopWaypointsPayload;
+import com.pavelet.server.interaction.ServerCoopBroadcastHelper;
+import com.pavelet.server.interaction.ServerInteractionHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -113,26 +117,26 @@ class CoopPreviewStateTest {
         UUID moddedId = UUID.randomUUID();
         try {
             // Pavelet client never receives the vanilla install tip
-            assertFalse(com.pavelet.server.interaction.ServerInteractionHandler.shouldSendVanillaClientHint(true, moddedId));
+            assertFalse(ServerInteractionHandler.shouldSendVanillaClientHint(true, moddedId));
 
             // Vanilla client receives the tip once per session
-            assertTrue(com.pavelet.server.interaction.ServerInteractionHandler.shouldSendVanillaClientHint(false, vanillaId));
-            assertFalse(com.pavelet.server.interaction.ServerInteractionHandler.shouldSendVanillaClientHint(false, vanillaId));
+            assertTrue(ServerInteractionHandler.shouldSendVanillaClientHint(false, vanillaId));
+            assertFalse(ServerInteractionHandler.shouldSendVanillaClientHint(false, vanillaId));
 
             // After disconnect cleanup, rejoining in a new session can show the tip once again
-            com.pavelet.server.interaction.ServerInteractionHandler.removePlayer(vanillaId);
-            assertTrue(com.pavelet.server.interaction.ServerInteractionHandler.shouldSendVanillaClientHint(false, vanillaId));
+            ServerInteractionHandler.removePlayer(vanillaId);
+            assertTrue(ServerInteractionHandler.shouldSendVanillaClientHint(false, vanillaId));
         } finally {
-            com.pavelet.server.interaction.ServerInteractionHandler.removePlayer(vanillaId);
-            com.pavelet.server.interaction.ServerInteractionHandler.removePlayer(moddedId);
+            ServerInteractionHandler.removePlayer(vanillaId);
+            ServerInteractionHandler.removePlayer(moddedId);
         }
     }
 
     @Test
     @DisplayName("Server Shift+LMB attack cancel applies only to Pavelet clients and never blocks Vanilla crouch-digging")
     void testShiftAttackCancelOnlyForPaveletClients() {
-        assertTrue(com.pavelet.server.interaction.ServerInteractionHandler.shouldCancelShiftAttackBlock(true));
-        assertFalse(com.pavelet.server.interaction.ServerInteractionHandler.shouldCancelShiftAttackBlock(false));
+        assertTrue(ServerInteractionHandler.shouldCancelShiftAttackBlock(true));
+        assertFalse(ServerInteractionHandler.shouldCancelShiftAttackBlock(false));
     }
 
     @Test
@@ -142,18 +146,18 @@ class CoopPreviewStateTest {
         double outOfRangeSq = 60.0 * 60.0;
 
         // Same player or out of range is never eligible
-        assertFalse(com.pavelet.server.interaction.ServerCoopBroadcastHelper.isEligibleCoopRecipient(true, 0.0, false, false, false));
-        assertFalse(com.pavelet.server.interaction.ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, outOfRangeSq, false, false, false));
+        assertFalse(ServerCoopBroadcastHelper.isEligibleCoopRecipient(true, 0.0, false, false, false));
+        assertFalse(ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, outOfRangeSq, false, false, false));
 
         // Teamless builder broadcasts to all nearby players
-        assertTrue(com.pavelet.server.interaction.ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, false, false, false));
+        assertTrue(ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, false, false, false));
 
         // Teamed builder broadcasts active updates only to allied teammates
-        assertTrue(com.pavelet.server.interaction.ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, true, true, false));
-        assertFalse(com.pavelet.server.interaction.ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, true, false, false));
+        assertTrue(ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, true, true, false));
+        assertFalse(ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, true, false, false));
 
         // Clear broadcasts reach nearby non-allies to prevent stale previews after team swaps
-        assertTrue(com.pavelet.server.interaction.ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, true, false, true));
+        assertTrue(ServerCoopBroadcastHelper.isEligibleCoopRecipient(false, inRangeSq, true, false, true));
     }
 
     @Test
@@ -186,22 +190,22 @@ class CoopPreviewStateTest {
         UUID viewerWalkedAway = UUID.randomUUID();
         UUID viewerJoined = UUID.randomUUID();
 
-        var prev = java.util.Set.of(viewerStayed, viewerSwitchedTeam, viewerWalkedAway);
-        var current = java.util.Set.of(viewerStayed, viewerJoined);
+        var prev = Set.of(viewerStayed, viewerSwitchedTeam, viewerWalkedAway);
+        var current = Set.of(viewerStayed, viewerJoined);
 
-        var revoked = com.pavelet.server.interaction.ServerCoopBroadcastHelper.computeRevokedViewers(prev, current);
-        assertEquals(java.util.Set.of(viewerSwitchedTeam, viewerWalkedAway), revoked);
-        assertTrue(com.pavelet.server.interaction.ServerCoopBroadcastHelper.computeRevokedViewers(java.util.Set.of(), current).isEmpty());
+        var revoked = ServerCoopBroadcastHelper.computeRevokedViewers(prev, current);
+        assertEquals(Set.of(viewerSwitchedTeam, viewerWalkedAway), revoked);
+        assertTrue(ServerCoopBroadcastHelper.computeRevokedViewers(Set.of(), current).isEmpty());
 
-        var overworldRoute = new com.pavelet.server.interaction.ServerCoopBroadcastHelper.ActiveBuildRoute(
+        var overworldRoute = new ServerCoopBroadcastHelper.ActiveBuildRoute(
                 List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)),
                 3,
                 Identifier.fromNamespaceAndPath("pavelet", "rustic_dirt_path"),
-                net.minecraft.world.level.Level.OVERWORLD
+                Level.OVERWORLD
         );
-        assertEquals(net.minecraft.world.level.Level.OVERWORLD, overworldRoute.dimension());
+        assertEquals(Level.OVERWORLD, overworldRoute.dimension());
 
-        var legacyRoute = new com.pavelet.server.interaction.ServerCoopBroadcastHelper.ActiveBuildRoute(
+        var legacyRoute = new ServerCoopBroadcastHelper.ActiveBuildRoute(
                 List.of(new BlockPos(0, 64, 0), new BlockPos(10, 64, 0)),
                 3,
                 null

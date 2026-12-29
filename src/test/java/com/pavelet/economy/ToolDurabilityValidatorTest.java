@@ -6,6 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
@@ -122,7 +123,7 @@ class ToolDurabilityValidatorTest {
         shortInv.setItem(0, wornShovel);
         shortInv.setItem(1, createDamageableTool(Items.DIAMOND_SWORD, 1561)); // unrelated sword must not be counted
 
-        var boundId = net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "iron_shovel");
+        var boundId = Identifier.fromNamespaceAndPath("minecraft", "iron_shovel");
         var failRes = ToolDurabilityValidator.validateToolDurability(
                 null, shortInv, positions, targets, false, true, false, boundId);
         assertThat(failRes.passed()).isFalse();
@@ -138,7 +139,7 @@ class ToolDurabilityValidatorTest {
         // Case 3: Non-damageable bound tool (stick) -> 0 durability required, always passes
         SimpleContainer stickInv = new SimpleContainer(9);
         stickInv.setItem(0, new ItemStack(Items.STICK, 1));
-        var stickId = net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "stick");
+        var stickId = Identifier.fromNamespaceAndPath("minecraft", "stick");
         var stickRes = ToolDurabilityValidator.validateToolDurability(
                 null, stickInv, positions, targets, false, true, false, stickId);
         assertThat(stickRes.passed()).isTrue();

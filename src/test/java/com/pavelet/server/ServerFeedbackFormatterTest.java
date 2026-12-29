@@ -40,7 +40,7 @@ class ServerFeedbackFormatterTest {
     @Test
     @DisplayName("createMaterialErrorChat should produce multi-line component with click actions")
     void testMaterialErrorComponent() {
-        Map<net.minecraft.world.item.Item, InventoryValidator.MaterialRequirement> reqs = Map.of(
+        Map<Item, InventoryValidator.MaterialRequirement> reqs = Map.of(
                 Items.COBBLESTONE, new InventoryValidator.MaterialRequirement(Items.COBBLESTONE, 20, 8)
         );
 
