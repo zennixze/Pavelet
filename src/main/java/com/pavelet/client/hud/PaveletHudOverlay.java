@@ -2,12 +2,18 @@ package com.pavelet.client.hud;
 
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PathPreset;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
@@ -18,17 +24,17 @@ import net.minecraft.world.entity.player.Player;
 @Environment(EnvType.CLIENT)
 public final class PaveletHudOverlay {
 
-    private static final Component TOGGLE_ON_MSG = Component.translatable("pavelet.hud.toggle_on");
-    private static final Component TOGGLE_OFF_MSG = Component.translatable("pavelet.hud.toggle_off");
+    private static final Component TOGGLE_ON_MSG = PaveletMessages.success("pavelet.hud.toggle_on", "Enabled");
+    private static final Component TOGGLE_OFF_MSG = PaveletMessages.prefixed("pavelet.hud.toggle_off", "Disabled", ChatFormatting.RED);
     private static final Component[] RADIUS_MSG_CACHE = new Component[6];
 
-    private PaveletHudOverlay() {
-        // Utility class
-    }
+    private PaveletHudOverlay() {}
 
     static {
         for (int r = 1; r <= 5; r++) {
-            RADIUS_MSG_CACHE[r] = Component.translatable("pavelet.hud.radius_changed", r);
+            RADIUS_MSG_CACHE[r] = PaveletMessages.prefixed(
+                    "pavelet.hud.radius_changed", "Radius: %s", ChatFormatting.GRAY,
+                    PaveletMessages.styled(String.valueOf(r), ChatFormatting.YELLOW));
         }
     }
 
@@ -47,7 +53,7 @@ public final class PaveletHudOverlay {
         String key = preset.translationKey();
         if (key != null && !key.isBlank()) {
             try {
-                if (net.minecraft.locale.Language.getInstance().has(key)) {
+                if (Language.getInstance().has(key)) {
                     String translated = I18n.get(key);
                     if (translated != null && !translated.isBlank() && !translated.equals(key)) {
                         return translated;
@@ -68,36 +74,43 @@ public final class PaveletHudOverlay {
 
     public static Component getPresetSelectedMessage(Identifier presetId, String presetName) {
         String name = (presetName != null && !presetName.isEmpty()) ? presetName : (presetId != null ? presetId.getPath() : "Unknown");
-        return Component.translatable("pavelet.hud.preset_selected", name);
+        return PaveletMessages.prefixed("pavelet.hud.preset_selected", "Preset: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(name, ChatFormatting.YELLOW));
     }
 
     public static Component getRadiusChangedMessage(int radius) {
         if (radius >= 1 && radius <= 5) {
             return RADIUS_MSG_CACHE[radius];
         }
-        return Component.translatable("pavelet.hud.radius_changed", radius);
+        return PaveletMessages.prefixed("pavelet.hud.radius_changed", "Radius: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(String.valueOf(radius), ChatFormatting.YELLOW));
     }
 
     public static Component getMissingMaterialsMessage(String materialName, int count) {
-        return Component.translatable("pavelet.hud.missing_materials", materialName != null ? materialName : "items", count);
+        return PaveletMessages.prefixed("pavelet.hud.missing_materials", "Missing materials: %s x%s",
+                ChatFormatting.RED, materialName != null ? materialName : "items", count);
     }
 
     public static Component getWaypointAddedMessage(BlockPos pos, int totalWaypoints) {
         String coord = pos != null ? pos.toShortString() : "unknown";
-        return Component.translatable("pavelet.hud.waypoint_added", totalWaypoints, coord);
+        return PaveletMessages.prefixed("pavelet.hud.waypoint_added", "Waypoint #%s added at %s",
+                ChatFormatting.GRAY, totalWaypoints, coord);
     }
 
     public static Component getWaypointUndoMessage(BlockPos pos, int remainingWaypoints) {
         String coord = pos != null ? pos.toShortString() : "unknown";
-        return Component.translatable("pavelet.hud.waypoint_undo", coord, remainingWaypoints);
+        return PaveletMessages.prefixed("pavelet.hud.waypoint_undo", "Undid waypoint at %s (%s remaining)",
+                ChatFormatting.GRAY, coord, remainingWaypoints);
     }
 
     public static Component getWaypointClearedMessage(int clearedCount) {
-        return Component.translatable("pavelet.hud.waypoint_cleared", clearedCount);
+        return PaveletMessages.prefixed("pavelet.hud.waypoint_cleared", "Cleared %s waypoints",
+                ChatFormatting.GRAY, clearedCount);
     }
 
     public static Component getWaypointConfirmedMessage(int totalWaypoints) {
-        return Component.translatable("pavelet.hud.waypoint_confirmed", totalWaypoints);
+        return PaveletMessages.prefixed("pavelet.hud.waypoint_confirmed", "Path construction confirmed (%s waypoints)",
+                ChatFormatting.GRAY, totalWaypoints);
     }
 
     public static void showModeToggle(Player player, boolean enabled) {
@@ -186,18 +199,19 @@ public final class PaveletHudOverlay {
         setNotificationExpiry(TEMPORARY_NOTIFICATION_DURATION_MS);
         if (player.level() != null && player.level().isClientSide()) {
             try {
-                net.minecraft.client.Minecraft.getInstance().gui.hud.setOverlayMessage(message, false);
+                Minecraft.getInstance().gui.hud.setOverlayMessage(message, false);
             } catch (Throwable ignored) {
+                // Fallback when invoked outside client HUD bootstrap (e.g. unit tests)
                 player.sendSystemMessage(message);
             }
-        } else if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+        } else if (player instanceof ServerPlayer serverPlayer) {
             serverPlayer.sendSystemMessage(message, true);
         } else {
             player.sendSystemMessage(message);
         }
     }
 
-    private static void playFeedbackSound(Player player, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+    private static void playFeedbackSound(Player player, SoundEvent sound, float volume, float pitch) {
         if (player == null || player.level() == null || sound == null) {
             return;
         }

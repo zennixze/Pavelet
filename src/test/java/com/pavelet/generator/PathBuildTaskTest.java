@@ -75,7 +75,12 @@ class PathBuildTaskTest {
         Map<BlockPos, BlockState> targetStates = Map.of(ground, Blocks.COBBLESTONE.defaultBlockState());
         Map<BlockPos, List<BlockPos>> foliageMap = Map.of(ground, List.of(foliage));
 
-        PathBuildTask task = new PathBuildTask(playerId, List.of(ground), targetStates, foliageMap, true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(ground))
+                .targetStates(targetStates)
+                .foliage(foliageMap)
+                .creative(true)
+                .build();
         task.executeBatch(world, null, null, 10);
 
         assertThat(task.isComplete()).isTrue();
@@ -95,14 +100,12 @@ class PathBuildTaskTest {
 
         Map<BlockPos, BlockState> targetStates = Map.of(ground, Blocks.DIRT_PATH.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(ground),
-                targetStates,
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(ground))
+                .targetStates(targetStates)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
         task.executeBatch(world, null, null, 10);
 
         assertThat(task.isComplete()).isTrue();
@@ -127,14 +130,12 @@ class PathBuildTaskTest {
                 p3, Blocks.COBBLESTONE.defaultBlockState()
         );
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(p1, blocked, p3),
-                targets,
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT,
-                Level.OVERWORLD
+        PathBuildTask task = new PathBuildTask(PathBuildTask.builder(playerId)
+                .positions(List.of(p1, blocked, p3))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .dimension(Level.OVERWORLD)
         ) {
             @Override
             protected boolean isPositionBlocked(LevelAccessor w, ServerLevel sl, ServerPlayer sp, BlockPos pos, BlockState targetState) {
@@ -185,14 +186,12 @@ class PathBuildTaskTest {
         netherWorld.setBlockState(freePathPos, Blocks.NETHERRACK.defaultBlockState());
         netherWorld.setBlockState(paidCobblePos, Blocks.NETHERRACK.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(freePathPos, paidCobblePos),
-                targets,
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT,
-                Level.OVERWORLD
+        PathBuildTask task = new PathBuildTask(PathBuildTask.builder(playerId)
+                .positions(List.of(freePathPos, paidCobblePos))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .dimension(Level.OVERWORLD)
         ) {
             @Override
             protected ResourceKey<Level> resolveWorldDimension(LevelAccessor w) {
@@ -233,7 +232,11 @@ class PathBuildTaskTest {
                 p3, Blocks.STONE.defaultBlockState()
         );
 
-        PathBuildTask task = new PathBuildTask(playerId, List.of(p1, p2, p3), targets, Map.of(), true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(p1, p2, p3))
+                .targetStates(targets)
+                .creative(true)
+                .build();
         task.executeBatch(world, null, null, 2);
 
         CreativePathHistoryManager history = CreativePathHistoryManager.getInstance();
@@ -264,20 +267,22 @@ class PathBuildTaskTest {
                 p2, Blocks.COBBLESTONE.defaultBlockState(),
                 p3, Blocks.COBBLESTONE.defaultBlockState()
         );
-        PathBuildTask task1 = new PathBuildTask(playerId, List.of(p1, p2, p3), targets1, Map.of(), true);
+        PathBuildTask task1 = PathBuildTask.builder(playerId)
+                .positions(List.of(p1, p2, p3))
+                .targetStates(targets1)
+                .creative(true)
+                .build();
         PathBuildQueue.getInstance().queueTask(task1);
         PathBuildQueue.getInstance().tick(world, id -> null, id -> ItemStack.EMPTY, 1);
 
         CreativePathHistoryManager history = CreativePathHistoryManager.getInstance();
         assertThat(history.getUndoCount(playerId)).isEqualTo(0);
 
-        PathBuildTask task2 = new PathBuildTask(
-                playerId,
-                List.of(new BlockPos(10, 64, 0)),
-                Map.of(new BlockPos(10, 64, 0), Blocks.GRAVEL.defaultBlockState()),
-                Map.of(),
-                true
-        );
+        PathBuildTask task2 = PathBuildTask.builder(playerId)
+                .positions(List.of(new BlockPos(10, 64, 0)))
+                .targetStates(Map.of(new BlockPos(10, 64, 0), Blocks.GRAVEL.defaultBlockState()))
+                .creative(true)
+                .build();
         PathBuildQueue.getInstance().queueTask(task2);
 
         assertThat(task1.isCancelled()).isTrue();
@@ -297,7 +302,12 @@ class PathBuildTaskTest {
                 p1, Blocks.COBBLESTONE.defaultBlockState(),
                 p2, Blocks.COBBLESTONE.defaultBlockState()
         );
-        PathBuildTask task = new PathBuildTask(playerId, List.of(p1, p2), targets, Map.of(), false, PathBuildTask.BuildMode.INSTANT);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(p1, p2))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
         SimpleContainer inv = new SimpleContainer(36);
         inv.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
 
@@ -327,14 +337,13 @@ class PathBuildTaskTest {
         world.setBlockState(ground, Blocks.GRASS_BLOCK.defaultBlockState());
         world.setBlockState(overhead, Blocks.SHORT_GRASS.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(ground),
-                Map.of(ground, Blocks.COBBLESTONE.defaultBlockState()),
-                Map.of(ground, List.of(overhead)),
-                false,
-                PathBuildTask.BuildMode.INSTANT
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(ground))
+                .targetStates(Map.of(ground, Blocks.COBBLESTONE.defaultBlockState()))
+                .foliage(Map.of(ground, List.of(overhead)))
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
 
         // Before execution, player replaces grass with a chest!
         world.setBlockState(overhead, Blocks.CHEST.defaultBlockState());
@@ -356,14 +365,12 @@ class PathBuildTaskTest {
         almostBrokenShovel.set(DataComponents.DAMAGE, 58); // Exactly 1 durability left!
         inv.setItem(0, almostBrokenShovel);
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(p1),
-                Map.of(p1, Blocks.DIRT_PATH.defaultBlockState()),
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(p1))
+                .targetStates(Map.of(p1, Blocks.DIRT_PATH.defaultBlockState()))
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
 
         int placed = task.executeBatch(world, inv, almostBrokenShovel, 10);
         assertThat(placed).isEqualTo(1);
@@ -385,13 +392,12 @@ class PathBuildTaskTest {
         world.setBlockState(upper, Blocks.TALL_GRASS.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(ground),
-                Map.of(ground, Blocks.COBBLESTONE.defaultBlockState()),
-                Map.of(ground, List.of(lower, upper)),
-                true
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(ground))
+                .targetStates(Map.of(ground, Blocks.COBBLESTONE.defaultBlockState()))
+                .foliage(Map.of(ground, List.of(lower, upper)))
+                .creative(true)
+                .build();
         task.executeBatch(world, null, null, 10);
 
         assertThat(task.isComplete()).isTrue();
@@ -406,14 +412,12 @@ class PathBuildTaskTest {
         BlockPos ground = new BlockPos(15, 64, 15);
         world.setBlockState(ground, Blocks.DIRT.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(ground),
-                Map.of(ground, Blocks.WATER.defaultBlockState()),
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(ground))
+                .targetStates(Map.of(ground, Blocks.WATER.defaultBlockState()))
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
         int placed = task.executeBatch(world, null, ItemStack.EMPTY, 10);
         assertThat(placed).isEqualTo(0);
         assertThat(world.getBlockState(ground)).isEqualTo(Blocks.DIRT.defaultBlockState());
@@ -433,13 +437,12 @@ class PathBuildTaskTest {
                 .setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
 
         // Intentionally pass ONLY lower half in planned foliage — triggers dynamic partner discovery
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(ground),
-                Map.of(ground, Blocks.COBBLESTONE.defaultBlockState()),
-                Map.of(ground, List.of(lower)),
-                true
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(ground))
+                .targetStates(Map.of(ground, Blocks.COBBLESTONE.defaultBlockState()))
+                .foliage(Map.of(ground, List.of(lower)))
+                .creative(true)
+                .build();
         task.executeBatch(world, null, null, 10);
 
         assertThat(task.isComplete()).isTrue();
@@ -462,14 +465,12 @@ class PathBuildTaskTest {
         targets.put(p2, Blocks.COBBLESTONE.defaultBlockState());
         targets.put(p3, Blocks.COBBLESTONE.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(p1, p2, p3),
-                targets,
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(p1, p2, p3))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
         task.enableProgressiveMaterialDeduction();
 
         SimpleContainer inv = new SimpleContainer(36);
@@ -510,14 +511,12 @@ class PathBuildTaskTest {
         targets.put(gravelPos, Blocks.GRAVEL.defaultBlockState());
         targets.put(cobblePos2, Blocks.COBBLESTONE.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(cobblePos1, gravelPos, cobblePos2),
-                targets,
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(cobblePos1, gravelPos, cobblePos2))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
         task.enableProgressiveMaterialDeduction();
 
         // Player has Gravel but temporarily dropped all Cobblestone
@@ -563,14 +562,12 @@ class PathBuildTaskTest {
                 buildPos, Blocks.COBBLESTONE.defaultBlockState()
         );
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(chestPos, buildPos),
-                targets,
-                Map.of(),
-                false,
-                PathBuildTask.BuildMode.INSTANT
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(chestPos, buildPos))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
         task.enableProgressiveMaterialDeduction();
 
         SimpleContainer inv = new SimpleContainer(36);
@@ -618,13 +615,12 @@ class PathBuildTaskTest {
         neighborSimWorld.setBlockState(ground, Blocks.GRASS_BLOCK.defaultBlockState());
         neighborSimWorld.setBlockState(flora, Blocks.FERN.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(ground),
-                Map.of(ground, Blocks.DIRT_PATH.defaultBlockState()),
-                Map.of(ground, List.of(flora)),
-                true
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(ground))
+                .targetStates(Map.of(ground, Blocks.DIRT_PATH.defaultBlockState()))
+                .foliage(Map.of(ground, List.of(flora)))
+                .creative(true)
+                .build();
         task.executeBatch(neighborSimWorld, null, null, 10);
 
         assertThat(task.isComplete()).isTrue();

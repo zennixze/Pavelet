@@ -2,6 +2,7 @@ package com.pavelet.data.attachment;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.pavelet.config.PaveletConfig;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.resources.Identifier;
@@ -35,7 +36,7 @@ public record PlayerPaveletData(
         return new PlayerPaveletData(
                 false,
                 DEFAULT_PRESET,
-                com.pavelet.config.PaveletConfig.getInstance().defaultRadius,
+                PaveletConfig.getInstance().defaultRadius,
                 getDefaultBoundTool()
         );
     }
@@ -51,7 +52,7 @@ public record PlayerPaveletData(
 
     public static Identifier getDefaultBoundTool() {
         try {
-            String tool = com.pavelet.config.PaveletConfig.getInstance().defaultTool;
+            String tool = PaveletConfig.getInstance().defaultTool;
             if (tool != null && !tool.isBlank()) {
                 Identifier id = Identifier.tryParse(tool);
                 if (id != null) return id;

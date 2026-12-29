@@ -85,17 +85,17 @@ public final class PaveletGameplayTabHelper {
         if (remoteAuthoritative) {
             subTitle = Component.translatableWithFallback(
                     "pavelet.gui.gameplay.header.remote",
-                    "Remote Server — Synced server rules (read-only)"
+                    "Remote Server: Synced server rules (read-only)"
             ).withStyle(ChatFormatting.YELLOW);
         } else if (vanillaBlueprintRemote) {
             subTitle = Component.translatableWithFallback(
                     "pavelet.gui.gameplay.header.vanilla_blueprint",
-                    "Vanilla Server (Blueprint Mode) — Auto-build rules inactive"
+                    "Vanilla Server (Blueprint Mode): Auto-build rules inactive"
             ).withStyle(ChatFormatting.AQUA);
         } else {
             subTitle = (screen.gameplayPage == 0
-                    ? Component.translatableWithFallback("pavelet.gui.gameplay.header.page1", "Server Rules — Core & Limits (1/2)")
-                    : Component.translatableWithFallback("pavelet.gui.gameplay.header.page2", "Server Rules — Survival & Safety (2/2)"))
+                    ? Component.translatableWithFallback("pavelet.gui.gameplay.header.page1", "Server Rules: Core & Limits (1/2)")
+                    : Component.translatableWithFallback("pavelet.gui.gameplay.header.page2", "Server Rules: Survival & Safety (2/2)"))
                     .withStyle(ChatFormatting.GOLD);
         }
         screen.addRenderable(new StringWidget(col1X, y + 2, totalW - navAreaW - 4, 12, subTitle, screen.getFont()));
@@ -141,7 +141,7 @@ public final class PaveletGameplayTabHelper {
         boolean lockAutoBuildRule = remoteAuthoritative || vanillaBlueprintRemote;
         Component autoBuildLockTooltip = remoteAuthoritative ? remoteRuleLockedTooltip() : blueprintInactiveTooltip();
 
-        // Row 1: Default Tool Input (Left) & Default Radius Slider (Right) — always editable for player preference
+        // Row 1: Default Tool Input (Left) & Default Radius Slider (Right) - always editable for player preference
         Component toolLabelComp = Component.translatableWithFallback("pavelet.gui.gameplay.tool_label", "Tool:");
         int toolLabelW = screen.getFont().width(toolLabelComp) + 4;
         screen.addRenderable(new StringWidget(col1X, y + 4, toolLabelW, 12, toolLabelComp, screen.getFont()));
@@ -192,7 +192,7 @@ public final class PaveletGameplayTabHelper {
         consumeDurabilityBtn.active = !lockAutoBuildRule;
         screen.addRenderableWidgetHelper(consumeDurabilityBtn);
 
-        // Row 3: Generation Speed Slider (Left) & Max Segment Length (Right — locally active on Vanilla Blueprint servers)
+        // Row 3: Generation Speed Slider (Left) & Max Segment Length (Right, locally active on Vanilla Blueprint servers)
         y += 24;
         double speedRatio = Math.clamp((screen.cfgTicksPerBatch - 5) / 495.0, 0.0, 1.0);
         var speedSlider = new AbstractSliderButton(col1X, y, colW, 20,
@@ -228,7 +228,7 @@ public final class PaveletGameplayTabHelper {
         segSlider.active = !remoteAuthoritative;
         screen.addRenderableWidgetHelper(segSlider);
 
-        // Row 4: Max Total Path Length (Full width — locally active on Vanilla Blueprint servers)
+        // Row 4: Max Total Path Length (Full width, locally active on Vanilla Blueprint servers)
         y += 24;
         double totalRatio = Math.clamp((screen.cfgMaxTotalLength - 64) / 1984.0, 0.0, 1.0);
         var totalSlider = new AbstractSliderButton(col1X, y, totalW, 20,
@@ -312,7 +312,7 @@ public final class PaveletGameplayTabHelper {
         bpsSlider.active = !lockAutoBuildRule;
         screen.addRenderableWidgetHelper(bpsSlider);
 
-        // Row 3: Protect Core Zone (Left — locally active on Vanilla Blueprint servers) & Survival Auto-Build (Right)
+        // Row 3: Protect Core Zone (Left, locally active on Vanilla Blueprint servers) & Survival Auto-Build (Right)
         y += 24;
         Button protectCoreBtn = Button.builder(
                 Component.translatable("pavelet.config.protectCoreZone").append(": " + (screen.cfgProtectCoreZone ? "ON" : "OFF")), b -> {

@@ -1,10 +1,12 @@
 package com.pavelet.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.pavelet.client.gui.PaveletPresetScreen;
 import com.pavelet.client.hud.PaveletHudOverlay;
 import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.client.session.ClientWaypointSession;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
@@ -12,12 +14,13 @@ import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.network.c2s.AdjustRadiusPayload;
 import com.pavelet.network.c2s.ToggleModePayload;
 import com.pavelet.network.c2s.WaypointActionPayload;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -133,7 +136,7 @@ public final class PaveletKeyBindings {
     }
 
     /**
-     * Schedules opening {@link com.pavelet.client.gui.PaveletPresetScreen} on the next client tick
+     * Schedules opening {@link PaveletPresetScreen} on the next client tick
      * so chat-invoked commands (/pvl menu) do not get immediately closed by ChatScreen teardown.
      */
     public static void requestOpenMenu() {
@@ -158,6 +161,7 @@ public final class PaveletKeyBindings {
             String label = KEY_OPEN_MENU.getTranslatedKeyMessage().getString();
             return (label != null && !label.isBlank()) ? label : null;
         } catch (Throwable ignored) {
+            // Fallback when key translation tables are not initialized (e.g. unit tests)
             return "K";
         }
     }
@@ -168,16 +172,16 @@ public final class PaveletKeyBindings {
             return;
         }
         if (pendingOpenMenu && client.gui != null
-                && (client.gui.screen() == null || client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+                && (client.gui.screen() == null || client.gui.screen() instanceof ChatScreen)) {
             pendingOpenMenu = false;
-            client.gui.setScreen(new com.pavelet.client.gui.PaveletPresetScreen(null));
+            client.gui.setScreen(new PaveletPresetScreen(null));
             return;
         }
 
         // Open Menu keybind works in all gamemodes (including Spectator) since viewing/changing settings is read-only to the world
         while (KEY_OPEN_MENU != null && KEY_OPEN_MENU.consumeClick()) {
             if (client.gui != null && client.gui.screen() == null) {
-                client.gui.setScreen(new com.pavelet.client.gui.PaveletPresetScreen(null));
+                client.gui.setScreen(new PaveletPresetScreen(null));
                 return;
             }
         }
@@ -222,7 +226,9 @@ public final class PaveletKeyBindings {
                 continue;
             }
             if (PaveletServerState.isVisualBlueprintOnly(client.player) && PaveletServerState.isStencilLocked()) {
-                PaveletHudOverlay.showActionBar(client.player, Component.literal("§e[Pavelet Blueprint] Stencil is locked — Shift+RMB to unlock."));
+                PaveletHudOverlay.showActionBar(client.player, PaveletMessages.blueprintWarn(
+                        "pavelet.blueprint.stencil_locked_unlock",
+                        "Stencil is locked. Shift+RMB to unlock."));
                 continue;
             }
             ClientWaypointSession session = ClientWaypointSession.getInstance();
@@ -241,7 +247,9 @@ public final class PaveletKeyBindings {
                 continue;
             }
             if (PaveletServerState.isVisualBlueprintOnly(client.player) && PaveletServerState.isStencilLocked()) {
-                PaveletHudOverlay.showActionBar(client.player, Component.literal("§e[Pavelet Blueprint] Stencil is locked — Shift+RMB to unlock."));
+                PaveletHudOverlay.showActionBar(client.player, PaveletMessages.blueprintWarn(
+                        "pavelet.blueprint.stencil_locked_unlock",
+                        "Stencil is locked. Shift+RMB to unlock."));
                 continue;
             }
             ClientWaypointSession session = ClientWaypointSession.getInstance();
@@ -295,7 +303,7 @@ public final class PaveletKeyBindings {
         int newRadius = ScrollInputHandler.getAdjustedRadius(data.radiusOverride(), direction);
 
         ClientInteractionHandler.setPlayerData(client.player, data.withRadius(newRadius));
-        com.pavelet.client.session.BlueprintProgressTracker.reset();
+        BlueprintProgressTracker.reset();
         ClientInteractionHandler.resetPendingBuildConfirm();
         PaveletHudOverlay.showRadiusChanged(client.player, newRadius);
 

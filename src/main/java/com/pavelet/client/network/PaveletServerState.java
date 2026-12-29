@@ -1,6 +1,7 @@
 package com.pavelet.client.network;
 
 import com.pavelet.client.gui.PaveletGameplayTabHelper;
+import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
@@ -87,7 +88,7 @@ public final class PaveletServerState {
     public static synchronized void setStencilLocked(boolean locked) {
         stencilLocked = locked;
         if (!locked) {
-            com.pavelet.client.session.BlueprintProgressTracker.reset();
+            BlueprintProgressTracker.reset();
         }
     }
 

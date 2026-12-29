@@ -1,5 +1,6 @@
 package com.pavelet.server.interaction;
 
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.generator.PathBuildQueue;
 import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.core.generator.PathGenerator;
@@ -11,34 +12,57 @@ import com.pavelet.network.s2c.SyncActiveBuildPayload;
 import com.pavelet.network.s2c.SyncPlayerDataPayload;
 import com.pavelet.network.s2c.SyncPresetsPayload;
 import com.pavelet.network.s2c.SyncServerConfigPayload;
+import com.pavelet.network.s2c.SyncWaypointsPayload;
 import com.pavelet.server.permission.PaveletPermissions;
+import com.pavelet.server.session.ServerCustomPresetManager;
 import com.pavelet.server.session.ServerWaypointSession;
+import com.pavelet.util.PaveletMessages;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Handles server-side player interactions, suppresses vanilla tool flattening,
  * re-validates reach distance / line-of-sight, and dispatches network payloads.
  */
 public final class ServerInteractionHandler {
+
+    private static final Map<UUID, Long> lastConfirmTimes = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> lastOverridePromptTimes = new ConcurrentHashMap<>();
+    private static final Set<UUID> vanillaClientHintSent = ConcurrentHashMap.newKeySet();
+    public static final String VANILLA_CLIENT_HINT_TEXT =
+            "Tip: Install the Pavelet mod on your client to see live 3D path previews and block holograms.";
+    private static final long CONFIRM_DEBOUNCE_MS = 400L;
+    private static final long OVERRIDE_CONFIRM_WINDOW_MS = 5000L;
 
     private ServerInteractionHandler() {}
 
@@ -47,7 +71,7 @@ public final class ServerInteractionHandler {
      */
     public static void registerInteractionHandlers() {
         UseBlockCallback.EVENT.register(ServerInteractionHandler::onUseBlock);
-        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register(ServerInteractionHandler::onAttackBlock);
+        AttackBlockCallback.EVENT.register(ServerInteractionHandler::onAttackBlock);
         registerNetworkReceivers();
     }
 
@@ -71,7 +95,7 @@ public final class ServerInteractionHandler {
      * Protects blocks from mining when Pavelet clients crouch + Left-Click with a bound tool to toggle mode.
      * Always passes through for Vanilla clients so normal crouch-digging never desyncs ServerPlayerGameMode.
      */
-    public static InteractionResult onAttackBlock(Player player, Level world, InteractionHand hand, BlockPos pos, net.minecraft.core.Direction direction) {
+    public static InteractionResult onAttackBlock(Player player, Level world, InteractionHand hand, BlockPos pos, Direction direction) {
         if (world.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer serverPlayer) || !serverPlayer.isShiftKeyDown()) {
             return InteractionResult.PASS;
         }
@@ -133,7 +157,7 @@ public final class ServerInteractionHandler {
             return InteractionResult.PASS;
         }
         PlayerPaveletData data = getPlayerData(serverPlayer);
-        boolean hasPaveletClient = ServerPlayNetworking.canSend(serverPlayer, com.pavelet.network.s2c.SyncWaypointsPayload.TYPE);
+        boolean hasPaveletClient = ServerPlayNetworking.canSend(serverPlayer, SyncWaypointsPayload.TYPE);
 
         if (hand != InteractionHand.MAIN_HAND) {
             boolean mainActive = isPaveletActive(serverPlayer.getMainHandItem(), data);
@@ -151,7 +175,7 @@ public final class ServerInteractionHandler {
         // when Survival auto-build is disabled on the server.
         if (!shouldHandleVanillaUseBlockWaypoint(hasPaveletClient)) {
             boolean isCreative = serverPlayer.isCreative() || serverPlayer.getAbilities().instabuild;
-            boolean canAutoBuild = canPlayerAutoBuild(isCreative, com.pavelet.config.PaveletConfig.getInstance().allowSurvivalAutoBuild);
+            boolean canAutoBuild = canPlayerAutoBuild(isCreative, PaveletConfig.getInstance().allowSurvivalAutoBuild);
             return shouldSuppressModdedUseBlock(true, canAutoBuild) ? InteractionResult.FAIL : InteractionResult.PASS;
         }
         sendVanillaClientHintIfNeeded(serverPlayer);
@@ -159,16 +183,15 @@ public final class ServerInteractionHandler {
         BlockPos targetPos = hitResult.getBlockPos();
         ServerWaypointSession session = ServerWaypointSession.getSession(serverPlayer.getUUID());
         if (!isWithinReach(serverPlayer, targetPos)) {
-            serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] Waypoint out of reach!"), true);
+            serverPlayer.sendSystemMessage(PaveletMessages.error("pavelet.hud.waypoint_out_of_reach", "Waypoint out of reach!"), true);
             if (serverPlayer.level() instanceof ServerLevel sl) {
-                sl.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
-                        net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+                playErrorSound(sl, serverPlayer);
             }
             syncWaypoints(serverPlayer, session);
             return InteractionResult.FAIL;
         }
 
-        var resolved = com.pavelet.server.session.ServerCustomPresetManager.resolvePreset(serverPlayer, data.activePreset());
+        var resolved = ServerCustomPresetManager.resolvePreset(serverPlayer, data.activePreset());
         PathPreset preset = resolved.preset();
         if (resolved.missingOrDisallowed() || preset == null) {
             setPlayerData(serverPlayer, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
@@ -185,17 +208,17 @@ public final class ServerInteractionHandler {
             if (status == ServerWaypointSession.AddWaypointStatus.ADDED) {
                 syncWaypoints(serverPlayer, session);
                 broadcastCoopWaypoints(serverPlayer, session, false);
-                serverPlayer.sendSystemMessage(Component.translatableWithFallback(
+                serverPlayer.sendSystemMessage(PaveletMessages.prefixed(
                         "pavelet.hud.waypoint_added",
-                        "§7[§6Pavelet§7] Waypoint #%s added at %s",
+                        "Waypoint #%s added at %s",
+                        ChatFormatting.GRAY,
                         session.size(), targetPos.toShortString()), true);
                 // Vanilla clients do not play local client-side Pavelet sounds, so play to everyone including serverPlayer
                 serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
-                        net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.2f);
+                        SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7f, 1.2f);
             } else {
                 sendWaypointRejectionFeedback(serverPlayer, status);
-                serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
-                        net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+                playErrorSound(serverLevel, serverPlayer);
                 syncWaypoints(serverPlayer, session);
             }
         }
@@ -203,18 +226,10 @@ public final class ServerInteractionHandler {
         return InteractionResult.SUCCESS;
     }
 
-    private static final java.util.Map<java.util.UUID, Long> lastConfirmTimes = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Map<java.util.UUID, Long> lastOverridePromptTimes = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Set<java.util.UUID> vanillaClientHintSent = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    public static final String VANILLA_CLIENT_HINT_TEXT =
-            "§7[§6Pavelet§7] §eTip: Install the Pavelet mod on your client to see live 3D path previews and block holograms.";
-    private static final long CONFIRM_DEBOUNCE_MS = 400L;
-    private static final long OVERRIDE_CONFIRM_WINDOW_MS = 5000L;
-
     /**
      * Pure once-per-session gate determining whether a Vanilla client should receive the 3D-preview mod tip.
      */
-    public static boolean shouldSendVanillaClientHint(boolean hasPaveletClient, java.util.UUID playerId) {
+    public static boolean shouldSendVanillaClientHint(boolean hasPaveletClient, UUID playerId) {
         if (hasPaveletClient || playerId == null) {
             return false;
         }
@@ -230,14 +245,14 @@ public final class ServerInteractionHandler {
         }
         boolean hasPaveletClient = ServerPlayNetworking.canSend(player, SyncPresetsPayload.TYPE);
         if (shouldSendVanillaClientHint(hasPaveletClient, player.getUUID())) {
-            player.sendSystemMessage(Component.literal(VANILLA_CLIENT_HINT_TEXT), false);
+            player.sendSystemMessage(PaveletMessages.warn("pavelet.hud.vanilla_client_tip", VANILLA_CLIENT_HINT_TEXT), false);
         }
     }
 
     /**
      * Clears any pending override prompt timestamp for a player (e.g. after manual cancel).
      */
-    public static void clearOverridePrompt(java.util.UUID playerId) {
+    public static void clearOverridePrompt(UUID playerId) {
         if (playerId != null) {
             lastOverridePromptTimes.remove(playerId);
         }
@@ -262,15 +277,15 @@ public final class ServerInteractionHandler {
      * requirements and Path 1's remaining refundable escrow credits.
      */
     public static EscrowTransfer computeEscrowTransfer(Map<Item, Integer> path2Reqs, Map<Item, Integer> escrowCredits) {
-        Map<Item, Integer> netDeduct = new java.util.LinkedHashMap<>();
-        Map<Item, Integer> netRefund = new java.util.LinkedHashMap<>();
+        Map<Item, Integer> netDeduct = new LinkedHashMap<>();
+        Map<Item, Integer> netRefund = new LinkedHashMap<>();
 
-        java.util.Set<Item> allItems = new java.util.LinkedHashSet<>();
+        Set<Item> allItems = new LinkedHashSet<>();
         if (path2Reqs != null) allItems.addAll(path2Reqs.keySet());
         if (escrowCredits != null) allItems.addAll(escrowCredits.keySet());
 
         for (Item item : allItems) {
-            if (item == null || item == net.minecraft.world.item.Items.AIR) continue;
+            if (item == null || item == Items.AIR) continue;
             int needed = path2Reqs != null ? Math.max(0, path2Reqs.getOrDefault(item, 0)) : 0;
             int credit = escrowCredits != null ? Math.max(0, escrowCredits.getOrDefault(item, 0)) : 0;
             if (needed > credit) {
@@ -280,8 +295,8 @@ public final class ServerInteractionHandler {
             }
         }
         return new EscrowTransfer(
-                java.util.Collections.unmodifiableMap(netDeduct),
-                java.util.Collections.unmodifiableMap(netRefund)
+                Collections.unmodifiableMap(netDeduct),
+                Collections.unmodifiableMap(netRefund)
         );
     }
 
@@ -324,36 +339,16 @@ public final class ServerInteractionHandler {
             return false;
         }
 
-        if (!canPlayerModifyWorld(serverPlayer)) {
-            serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] Path construction is disabled in Spectator or Adventure mode!"), true);
-            serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
-            return false;
-        }
-
-        if (!PaveletPermissions.check(serverPlayer, PaveletPermissions.PAVELET_WAYPOINT_USE, 0)) {
-            serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] You do not have permission to construct paths!"), true);
-            serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
-            return false;
-        }
-
-        if (session.size() < 2) {
-            serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] Need at least 2 waypoints to confirm path!"), true);
-            serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
-            return false;
-        }
-
-        if (preset == null) {
-            serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] Invalid or missing path preset!"), true);
-            serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+        if (!validateConfirmPreconditions(serverPlayer, serverLevel, session, preset)) {
             return false;
         }
 
         boolean isCreative = serverPlayer.isCreative() || serverPlayer.getAbilities().instabuild;
-        if (!canPlayerAutoBuild(isCreative, com.pavelet.config.PaveletConfig.getInstance().allowSurvivalAutoBuild)) {
-            serverPlayer.sendSystemMessage(Component.translatableWithFallback(
+        if (!canPlayerAutoBuild(isCreative, PaveletConfig.getInstance().allowSurvivalAutoBuild)) {
+            serverPlayer.sendSystemMessage(PaveletMessages.warn(
                     "pavelet.hud.survival_autobuild_disabled",
-                    "§7[§6Pavelet§7] §eSurvival auto-build is disabled on this server. Use Shift+RMB to lock visual Blueprint stencil."), true);
-            serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+                    "Survival auto-build is disabled on this server. Use Shift+RMB to lock visual Blueprint stencil."), true);
+            playErrorSound(serverLevel, serverPlayer);
             syncWaypoints(serverPlayer, session);
             return false;
         }
@@ -366,11 +361,12 @@ public final class ServerInteractionHandler {
             long lastPrompt = lastOverridePromptTimes.getOrDefault(serverPlayer.getUUID(), 0L);
             if (now - lastPrompt > OVERRIDE_CONFIRM_WINDOW_MS) {
                 lastOverridePromptTimes.put(serverPlayer.getUUID(), now);
-                serverPlayer.sendSystemMessage(Component.translatableWithFallback(
+                serverPlayer.sendSystemMessage(PaveletMessages.warn(
                         "pavelet.hud.previous_task_active_warning",
-                        "§7[§6Pavelet§7] §ePrevious path still building! Confirm again within 5s to cancel and start."), true);
+                        "Previous path still building! Confirm again within 5s to cancel and start."), true);
                 serverPlayer.sendSystemMessage(ServerFeedbackFormatter.createPreviousTaskWarningChat(), false);
-                serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.2f);
+                serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
+                        SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8f, 1.2f);
                 syncWaypoints(serverPlayer, session);
                 return true;
             }
@@ -398,69 +394,110 @@ public final class ServerInteractionHandler {
         PathPlanResult plan = PathGenerator.planSplinePath(
                 serverLevel, serverPlayer, waypoints, preset, radiusOverride, escrowCredits, allowPaletteBlockMatch);
 
-        if (plan.success()) {
-            // Guard empty plans (0 valid replaceable ground blocks) so we never register a leaked
-            // Amber Co-Op route or stuck ClientActiveBuildState that PathBuildQueue drops on next tick.
-            if (plan.task() == null || plan.task().isComplete()) {
-                serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
-                        net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
-                serverPlayer.sendSystemMessage(Component.literal(
-                        "§7[§6Pavelet§7] §eNo replaceable ground blocks found along this route."), true);
-                session.clearWaypoints();
-                syncWaypoints(serverPlayer, session);
-                broadcastCoopWaypoints(serverPlayer, session, true);
-                return false;
-            }
-
-            boolean requireMaterials = com.pavelet.config.PaveletConfig.getInstance().requireMaterialsInSurvival;
-
-            boolean cancelledPrevious = false;
-            if (overridingExisting) {
-                cancelledPrevious = PathBuildQueue.getInstance().cancelAndRefundTask(serverPlayer, prevWorld);
-            }
-
-            // Deduct Survival materials progressively 1-by-1 at each block placement rather than upfront
-            if (!isCreative && requireMaterials) {
-                plan.task().enableProgressiveMaterialDeduction();
-            }
-
-            PathBuildQueue.getInstance().queueTask(plan.task(), serverPlayer, serverLevel);
-            session.clearWaypoints();
-            syncWaypoints(serverPlayer, session);
-            if (!isCreative) {
-                int effectiveRadius = radiusOverride > 0
-                        ? Math.clamp(radiusOverride, PathPreset.MIN_RADIUS, PathPreset.MAX_RADIUS)
-                        : preset.defaultRadius();
-                // Sync personal 3D active build guide AND keep Amber "(Building)" Co-Op route visible to teammates
-                syncActiveBuild(serverPlayer, waypoints, effectiveRadius, preset.id());
-            } else {
-                clearActiveBuildVisual(serverPlayer);
-                broadcastCoopWaypoints(serverPlayer, session, true);
-            }
-            if (cancelledPrevious) {
-                serverPlayer.sendSystemMessage(
-                        ServerFeedbackFormatter.createPreviousTaskCancelledNotification(previousHadUpfrontDeductions), false);
-            }
-            serverPlayer.sendSystemMessage(Component.translatableWithFallback(
-                    "pavelet.hud.waypoint_confirmed",
-                    "§7[§6Pavelet§7] Path construction confirmed (%s waypoints)",
-                    waypoints.size()), true);
-            serverPlayer.sendSystemMessage(ServerFeedbackFormatter.createPathStartNotification(waypoints.size()), false);
-            // Play to all nearby players INCLUDING serverPlayer (client waits for server validation before chime)
-            serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.0f);
-            return true;
-        } else {
-            serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+        if (!plan.success()) {
+            playErrorSound(serverLevel, serverPlayer);
             if (plan.validationResult() != null && !plan.validationResult().passed()) {
                 ServerFeedbackFormatter.sendMaterialError(serverPlayer, plan.validationResult().requirements());
             } else if (plan.durabilityValidation() != null && !plan.durabilityValidation().passed()) {
                 ServerFeedbackFormatter.sendDurabilityError(serverPlayer, plan.durabilityValidation().summaries());
             } else if (plan.errorMessage() != null) {
-                serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] " + plan.errorMessage()), true);
+                serverPlayer.sendSystemMessage(PaveletMessages.errorLiteral(plan.errorMessage()), true);
             }
             syncWaypoints(serverPlayer, session);
             return false;
         }
+
+        // Guard empty plans (0 valid replaceable ground blocks) so we never register a leaked
+        // Amber Co-Op route or stuck ClientActiveBuildState that PathBuildQueue drops on next tick.
+        if (plan.task() == null || plan.task().isComplete()) {
+            playErrorSound(serverLevel, serverPlayer);
+            serverPlayer.sendSystemMessage(PaveletMessages.warn(
+                    "pavelet.hud.no_replaceable_ground",
+                    "No replaceable ground blocks found along this route."), true);
+            session.clearWaypoints();
+            syncWaypoints(serverPlayer, session);
+            broadcastCoopWaypoints(serverPlayer, session, true);
+            return false;
+        }
+
+        boolean requireMaterials = PaveletConfig.getInstance().requireMaterialsInSurvival;
+        boolean cancelledPrevious = overridingExisting
+                && PathBuildQueue.getInstance().cancelAndRefundTask(serverPlayer, prevWorld);
+
+        // Deduct Survival materials progressively 1-by-1 at each block placement rather than upfront
+        if (!isCreative && requireMaterials) {
+            plan.task().enableProgressiveMaterialDeduction();
+        }
+
+        PathBuildQueue.getInstance().queueTask(plan.task(), serverPlayer, serverLevel);
+        session.clearWaypoints();
+        syncWaypoints(serverPlayer, session);
+        if (!isCreative) {
+            int effectiveRadius = radiusOverride > 0
+                    ? Math.clamp(radiusOverride, PathPreset.MIN_RADIUS, PathPreset.MAX_RADIUS)
+                    : preset.defaultRadius();
+            // Sync personal 3D active build guide and keep Amber "(Building)" Co-Op route visible to teammates
+            syncActiveBuild(serverPlayer, waypoints, effectiveRadius, preset.id());
+        } else {
+            clearActiveBuildVisual(serverPlayer);
+            broadcastCoopWaypoints(serverPlayer, session, true);
+        }
+        if (cancelledPrevious) {
+            serverPlayer.sendSystemMessage(
+                    ServerFeedbackFormatter.createPreviousTaskCancelledNotification(previousHadUpfrontDeductions), false);
+        }
+        serverPlayer.sendSystemMessage(PaveletMessages.prefixed(
+                "pavelet.hud.waypoint_confirmed",
+                "Path construction confirmed (%s waypoints)",
+                ChatFormatting.GRAY,
+                waypoints.size()), true);
+        serverPlayer.sendSystemMessage(ServerFeedbackFormatter.createPathStartNotification(waypoints.size()), false);
+        // Play to all nearby players including serverPlayer (client waits for server validation before chime)
+        serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
+                SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.0f);
+        return true;
+    }
+
+    private static boolean validateConfirmPreconditions(
+            ServerPlayer serverPlayer,
+            ServerLevel serverLevel,
+            ServerWaypointSession session,
+            PathPreset preset
+    ) {
+        if (!canPlayerModifyWorld(serverPlayer)) {
+            serverPlayer.sendSystemMessage(PaveletMessages.error(
+                    "pavelet.hud.build_disabled_gamemode",
+                    "Path construction is disabled in Spectator or Adventure mode!"), true);
+            playErrorSound(serverLevel, serverPlayer);
+            return false;
+        }
+        if (!PaveletPermissions.check(serverPlayer, PaveletPermissions.PAVELET_WAYPOINT_USE, 0)) {
+            serverPlayer.sendSystemMessage(PaveletMessages.error(
+                    "pavelet.hud.no_permission_build",
+                    "You do not have permission to construct paths!"), true);
+            playErrorSound(serverLevel, serverPlayer);
+            return false;
+        }
+        if (session.size() < 2) {
+            serverPlayer.sendSystemMessage(PaveletMessages.error(
+                    "pavelet.hud.need_two_waypoints_confirm",
+                    "Need at least 2 waypoints to confirm path!"), true);
+            playErrorSound(serverLevel, serverPlayer);
+            return false;
+        }
+        if (preset == null) {
+            serverPlayer.sendSystemMessage(PaveletMessages.error(
+                    "pavelet.hud.invalid_preset",
+                    "Invalid or missing path preset!"), true);
+            playErrorSound(serverLevel, serverPlayer);
+            return false;
+        }
+        return true;
+    }
+
+    private static void playErrorSound(ServerLevel level, ServerPlayer player) {
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.8f, 0.5f);
     }
 
     /**
@@ -470,12 +507,23 @@ public final class ServerInteractionHandler {
         if (player == null || status == null || status == ServerWaypointSession.AddWaypointStatus.ADDED) {
             return;
         }
-        com.pavelet.config.PaveletConfig config = com.pavelet.config.PaveletConfig.getInstance();
+        PaveletConfig config = PaveletConfig.getInstance();
         Component message = switch (status) {
-            case TOO_CLOSE -> Component.literal("§c[Pavelet] Waypoint too close to previous point (< 1.5 blocks)!");
-            case SEGMENT_TOO_LONG -> Component.literal("§c[Pavelet] Segment exceeds max segment length (" + config.maxSegmentLength + " blocks)!");
-            case TOTAL_LENGTH_EXCEEDED -> Component.literal("§c[Pavelet] Path exceeds max total length (" + config.maxTotalPathLength + " blocks)!");
-            case MAX_WAYPOINTS_REACHED -> Component.literal("§c[Pavelet] Maximum waypoint limit reached (" + ServerWaypointSession.MAX_WAYPOINTS + ")!");
+            case TOO_CLOSE -> PaveletMessages.error(
+                    "pavelet.hud.waypoint_too_close",
+                    "Waypoint too close to previous point (< 1.5 blocks)!");
+            case SEGMENT_TOO_LONG -> PaveletMessages.error(
+                    "pavelet.hud.waypoint_segment_too_long",
+                    "Segment exceeds max segment length (%s blocks)!",
+                    config.maxSegmentLength);
+            case TOTAL_LENGTH_EXCEEDED -> PaveletMessages.error(
+                    "pavelet.hud.waypoint_total_too_long",
+                    "Path exceeds max total length (%s blocks)!",
+                    config.maxTotalPathLength);
+            case MAX_WAYPOINTS_REACHED -> PaveletMessages.error(
+                    "pavelet.hud.waypoint_max_reached",
+                    "Maximum waypoint limit reached (%s)!",
+                    ServerWaypointSession.MAX_WAYPOINTS);
             default -> null;
         };
         if (message != null) {
@@ -488,8 +536,8 @@ public final class ServerInteractionHandler {
      */
     public static void syncWaypoints(ServerPlayer player, ServerWaypointSession session) {
         if (player != null && session != null
-                && ServerPlayNetworking.canSend(player, com.pavelet.network.s2c.SyncWaypointsPayload.TYPE)) {
-            ServerPlayNetworking.send(player, new com.pavelet.network.s2c.SyncWaypointsPayload(session.getWaypoints()));
+                && ServerPlayNetworking.canSend(player, SyncWaypointsPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new SyncWaypointsPayload(session.getWaypoints()));
         }
     }
 
@@ -550,7 +598,7 @@ public final class ServerInteractionHandler {
      */
     public static void syncServerConfig(ServerPlayer player) {
         if (player != null && ServerPlayNetworking.canSend(player, SyncServerConfigPayload.TYPE)) {
-            ServerPlayNetworking.send(player, SyncServerConfigPayload.fromConfig(com.pavelet.config.PaveletConfig.getInstance(), player));
+            ServerPlayNetworking.send(player, SyncServerConfigPayload.fromConfig(PaveletConfig.getInstance(), player));
         }
     }
 
@@ -561,13 +609,13 @@ public final class ServerInteractionHandler {
         ServerNetworkReceiverHandler.registerNetworkReceivers();
     }
 
-    public static void removePlayer(java.util.UUID playerId) {
+    public static void removePlayer(UUID playerId) {
         if (playerId != null) {
             lastConfirmTimes.remove(playerId);
             lastOverridePromptTimes.remove(playerId);
             vanillaClientHintSent.remove(playerId);
             ServerCoopBroadcastHelper.removeActiveBuild(playerId);
-            com.pavelet.server.session.ServerCustomPresetManager.clearPersonalPreset(playerId);
+            ServerCustomPresetManager.clearPersonalPreset(playerId);
         }
     }
 
@@ -578,7 +626,7 @@ public final class ServerInteractionHandler {
         lastConfirmTimes.clear();
         lastOverridePromptTimes.clear();
         vanillaClientHintSent.clear();
-        com.pavelet.server.session.ServerCustomPresetManager.clearAll();
+        ServerCustomPresetManager.clearAll();
     }
 
     /**

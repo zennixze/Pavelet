@@ -19,12 +19,14 @@ import com.pavelet.network.s2c.SyncPlayerDataPayload;
 import com.pavelet.network.s2c.SyncPresetsPayload;
 import com.pavelet.network.s2c.SyncServerConfigPayload;
 import com.pavelet.network.s2c.SyncWaypointsPayload;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ServerboundPlayChannelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
@@ -161,9 +163,9 @@ public class PaveletClientMod implements ClientModInitializer {
 
     private static void refreshClientCommandTreeSafely() {
         try {
-            net.fabricmc.fabric.api.client.command.v2.ClientCommands.refreshCommandCompletions();
+            ClientCommands.refreshCommandCompletions();
         } catch (Throwable ignored) {
-            // Safe when network listener is not yet initialized
+            // Network listener may not be initialized yet (e.g. during early join or unit tests)
         }
     }
 
@@ -176,7 +178,11 @@ public class PaveletClientMod implements ClientModInitializer {
                 }
                 if (payload.complete() && !payload.cancelled()) {
                     PaveletHudOverlay.showActionBar(context.client().player,
-                            Component.literal("§6[Pavelet] §a✔ Path Completed! §7(" + payload.totalCount() + " blocks)"));
+                            PaveletMessages.prefixed(
+                                    "pavelet.hud.path_completed",
+                                    "✔ Path Completed! (%s blocks)",
+                                    ChatFormatting.GREEN,
+                                    payload.totalCount()));
                     if (PaveletHudOverlay.shouldPlayCompletionChime()) {
                         PaveletHudOverlay.playWaypointConfirmSound(context.client().player);
                     }

@@ -12,6 +12,7 @@ import com.pavelet.core.math.Point3d;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
+import com.pavelet.network.s2c.SyncCoopWaypointsPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.level.AbstractLevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.minecraft.client.Minecraft;
@@ -22,6 +23,7 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * High-performance, Vulkan- and Shader-compatible in-world 3D line and wireframe renderer for Pavelet.
@@ -69,11 +72,11 @@ public final class PaveletWorldRenderer {
         );
     }
 
-    public static void updateCoopSession(com.pavelet.network.s2c.SyncCoopWaypointsPayload payload) {
+    public static void updateCoopSession(SyncCoopWaypointsPayload payload) {
         PaveletCoopRenderer.updateCoopSession(payload);
     }
 
-    public static void removeCoopSession(java.util.UUID builderId) {
+    public static void removeCoopSession(UUID builderId) {
         PaveletCoopRenderer.removeCoopSession(builderId);
     }
 
@@ -437,47 +440,47 @@ public final class PaveletWorldRenderer {
         return cachedSufficientRatio;
     }
 
-    public static int getBlockTintColor(net.minecraft.world.level.block.state.BlockState targetState) {
+    public static int getBlockTintColor(BlockState targetState) {
         if (targetState == null) {
             return ARGB.color(60, 0, 210, 255);
         }
         var block = targetState.getBlock();
-        if (block == net.minecraft.world.level.block.Blocks.DIRT_PATH
-                || block == net.minecraft.world.level.block.Blocks.SAND
-                || block == net.minecraft.world.level.block.Blocks.SANDSTONE
-                || block == net.minecraft.world.level.block.Blocks.SMOOTH_SANDSTONE
-                || block == net.minecraft.world.level.block.Blocks.CUT_SANDSTONE
-                || block == net.minecraft.world.level.block.Blocks.PACKED_MUD) {
+        if (block == Blocks.DIRT_PATH
+                || block == Blocks.SAND
+                || block == Blocks.SANDSTONE
+                || block == Blocks.SMOOTH_SANDSTONE
+                || block == Blocks.CUT_SANDSTONE
+                || block == Blocks.PACKED_MUD) {
             return ARGB.color(80, 185, 145, 80);
         }
-        if (block == net.minecraft.world.level.block.Blocks.COBBLESTONE
-                || block == net.minecraft.world.level.block.Blocks.STONE
-                || block == net.minecraft.world.level.block.Blocks.STONE_BRICKS
-                || block == net.minecraft.world.level.block.Blocks.ANDESITE) {
+        if (block == Blocks.COBBLESTONE
+                || block == Blocks.STONE
+                || block == Blocks.STONE_BRICKS
+                || block == Blocks.ANDESITE) {
             return ARGB.color(80, 130, 130, 135);
         }
-        if (block == net.minecraft.world.level.block.Blocks.MOSSY_COBBLESTONE
-                || block == net.minecraft.world.level.block.Blocks.MOSSY_STONE_BRICKS) {
+        if (block == Blocks.MOSSY_COBBLESTONE
+                || block == Blocks.MOSSY_STONE_BRICKS) {
             return ARGB.color(80, 115, 140, 105);
         }
-        if (block == net.minecraft.world.level.block.Blocks.GRAVEL) {
+        if (block == Blocks.GRAVEL) {
             return ARGB.color(80, 150, 140, 135);
         }
-        if (block == net.minecraft.world.level.block.Blocks.SNOW_BLOCK
-                || block == net.minecraft.world.level.block.Blocks.CALCITE
-                || block == net.minecraft.world.level.block.Blocks.DIORITE) {
+        if (block == Blocks.SNOW_BLOCK
+                || block == Blocks.CALCITE
+                || block == Blocks.DIORITE) {
             return ARGB.color(80, 220, 230, 240);
         }
-        if (block == net.minecraft.world.level.block.Blocks.COARSE_DIRT
-                || block == net.minecraft.world.level.block.Blocks.DIRT
-                || block == net.minecraft.world.level.block.Blocks.ROOTED_DIRT
-                || block == net.minecraft.world.level.block.Blocks.PODZOL
-                || block == net.minecraft.world.level.block.Blocks.MUD) {
+        if (block == Blocks.COARSE_DIRT
+                || block == Blocks.DIRT
+                || block == Blocks.ROOTED_DIRT
+                || block == Blocks.PODZOL
+                || block == Blocks.MUD) {
             return ARGB.color(80, 130, 85, 45);
         }
-        if (block == net.minecraft.world.level.block.Blocks.BRICKS
-                || block == net.minecraft.world.level.block.Blocks.TERRACOTTA
-                || block == net.minecraft.world.level.block.Blocks.RED_SANDSTONE) {
+        if (block == Blocks.BRICKS
+                || block == Blocks.TERRACOTTA
+                || block == Blocks.RED_SANDSTONE) {
             return ARGB.color(80, 175, 90, 65);
         }
         return ARGB.color(70, 0, 200, 255);

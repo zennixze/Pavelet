@@ -317,16 +317,16 @@ public final class ContainerDepositHelper {
                 continue;
             }
 
-            // Step 1: Attempt to deposit into existing nested Shulker Boxes / Bundles
+            // Attempt to deposit into existing nested Shulker Boxes / Bundles first
             int deposited = depositToNestedContainers(player.getInventory(), item, total);
             int remaining = total - deposited;
 
-            // Step 2: Deposit remainder into loose player inventory slots
+            // Deposit remainder into loose player inventory slots
             while (remaining > 0) {
                 int stackSize = Math.min(remaining, getMaxStack(item));
                 ItemStack stack = new ItemStack(item, stackSize);
                 if (!player.getInventory().add(stack)) {
-                    // Step 3: Overflow dropped at player location
+                    // Drop any remaining overflow at the player's location
                     player.drop(stack, false);
                 }
                 remaining -= stackSize;

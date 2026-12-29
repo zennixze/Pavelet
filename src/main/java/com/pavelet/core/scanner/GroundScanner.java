@@ -11,6 +11,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -310,7 +311,7 @@ public final class GroundScanner {
         if (!state.getFluidState().isEmpty()) {
             return false;
         }
-        if (state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+        if (state.getBlock() instanceof LeavesBlock
                 || state.getBlock() instanceof DoublePlantBlock) {
             return true;
         }

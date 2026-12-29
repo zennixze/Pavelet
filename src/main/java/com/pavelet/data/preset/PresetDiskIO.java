@@ -16,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -192,8 +194,8 @@ public final class PresetDiskIO {
     /**
      * Reads all valid JSON presets from config/pavelet/presets/ without mutating PathPresetManager.
      */
-    public static java.util.List<PathPreset> readConfigPresetsFromDisk() {
-        java.util.List<PathPreset> loaded = new java.util.ArrayList<>();
+    public static List<PathPreset> readConfigPresetsFromDisk() {
+        List<PathPreset> loaded = new ArrayList<>();
         try {
             Path presetsDir = getConfigPresetsDir();
             if (!Files.exists(presetsDir)) {

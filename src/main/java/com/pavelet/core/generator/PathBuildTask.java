@@ -13,8 +13,8 @@ import com.pavelet.economy.ToolRequirementResolver;
 import com.pavelet.server.history.BlockChangeSnapshot;
 import com.pavelet.server.history.CreativePathHistoryManager;
 import com.pavelet.server.history.PathChangeSet;
+import com.pavelet.util.PaveletMessages;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -33,17 +33,105 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Encapsulates an active multi-block path mutation task executed across server ticks.
- * Supports dynamic omni-directional proximity building in survival mode with TOCTOU safety checks.
+ * Supports omni-directional proximity building in Survival mode and re-checks world
+ * safety before each block change.
  */
 public class PathBuildTask {
 
     public enum BuildMode {
-        INSTANT,    // Creative or non-proximity survival: full batch budget, no range limit
-        PROXIMITY   // Survival: rate-limited, omni-directional range-gated
+        INSTANT,
+        PROXIMITY
+    }
+
+    public static final class Builder {
+        private final UUID playerId;
+        private List<BlockPos> plannedGroundPositions = List.of();
+        private Map<BlockPos, BlockState> targetBlockStates = Map.of();
+        private Map<BlockPos, List<BlockPos>> foliageToClear = Map.of();
+        private boolean isCreative = false;
+        private BuildMode buildMode = null;
+        private ResourceKey<Level> dimension = null;
+        private PathPreset preset = null;
+        private Identifier boundToolId = null;
+        private boolean allowPaletteBlockMatch = true;
+        private Boolean personalPreset = null;
+
+        private Builder(UUID playerId) {
+            this.playerId = Objects.requireNonNull(playerId, "playerId must not be null");
+        }
+
+        public Builder positions(List<BlockPos> plannedGroundPositions) {
+            this.plannedGroundPositions = plannedGroundPositions != null ? plannedGroundPositions : List.of();
+            return this;
+        }
+
+        public Builder targetStates(Map<BlockPos, BlockState> targetBlockStates) {
+            this.targetBlockStates = targetBlockStates != null ? targetBlockStates : Map.of();
+            return this;
+        }
+
+        public Builder foliage(Map<BlockPos, List<BlockPos>> foliageToClear) {
+            this.foliageToClear = foliageToClear != null ? foliageToClear : Map.of();
+            return this;
+        }
+
+        public Builder creative(boolean isCreative) {
+            this.isCreative = isCreative;
+            return this;
+        }
+
+        public Builder buildMode(BuildMode buildMode) {
+            this.buildMode = buildMode;
+            return this;
+        }
+
+        public Builder dimension(ResourceKey<Level> dimension) {
+            this.dimension = dimension;
+            return this;
+        }
+
+        public Builder preset(PathPreset preset) {
+            this.preset = preset;
+            return this;
+        }
+
+        public Builder boundToolId(Identifier boundToolId) {
+            this.boundToolId = boundToolId;
+            return this;
+        }
+
+        public Builder allowPaletteBlockMatch(boolean allowPaletteBlockMatch) {
+            this.allowPaletteBlockMatch = allowPaletteBlockMatch;
+            return this;
+        }
+
+        public Builder personalPreset(boolean personalPreset) {
+            this.personalPreset = personalPreset;
+            return this;
+        }
+
+        public PathBuildTask build() {
+            return new PathBuildTask(this);
+        }
+    }
+
+    public static Builder builder(UUID playerId) {
+        return new Builder(playerId);
     }
 
     private final UUID playerId;
@@ -72,98 +160,25 @@ public class PathBuildTask {
     private volatile boolean cancelled = false;
     private volatile Item pausedMissingItem = null;
 
-    public PathBuildTask(
-            UUID playerId,
-            List<BlockPos> plannedGroundPositions,
-            Map<BlockPos, BlockState> targetBlockStates,
-            Map<BlockPos, List<BlockPos>> foliageToClear,
-            boolean isCreative,
-            BuildMode buildMode,
-            ResourceKey<Level> dimension,
-            PathPreset preset,
-            Identifier boundToolId
-    ) {
-        this(playerId, plannedGroundPositions, targetBlockStates, foliageToClear, isCreative, buildMode, dimension, preset, boundToolId, true);
-    }
-
-    public PathBuildTask(
-            UUID playerId,
-            List<BlockPos> plannedGroundPositions,
-            Map<BlockPos, BlockState> targetBlockStates,
-            Map<BlockPos, List<BlockPos>> foliageToClear,
-            boolean isCreative,
-            BuildMode buildMode,
-            ResourceKey<Level> dimension,
-            PathPreset preset,
-            Identifier boundToolId,
-            boolean allowPaletteBlockMatch
-    ) {
-        this(playerId, plannedGroundPositions, targetBlockStates, foliageToClear, isCreative, buildMode, dimension, preset, boundToolId, allowPaletteBlockMatch, !allowPaletteBlockMatch);
-    }
-
-    public PathBuildTask(
-            UUID playerId,
-            List<BlockPos> plannedGroundPositions,
-            Map<BlockPos, BlockState> targetBlockStates,
-            Map<BlockPos, List<BlockPos>> foliageToClear,
-            boolean isCreative,
-            BuildMode buildMode,
-            ResourceKey<Level> dimension,
-            PathPreset preset,
-            Identifier boundToolId,
-            boolean allowPaletteBlockMatch,
-            boolean personalPreset
-    ) {
-        this.playerId = Objects.requireNonNull(playerId, "playerId must not be null");
-        this.plannedGroundPositions = plannedGroundPositions != null ? List.copyOf(plannedGroundPositions) : List.of();
-        this.targetBlockStates = targetBlockStates != null ? Map.copyOf(targetBlockStates) : Map.of();
-        this.foliageToClear = foliageToClear != null ? Map.copyOf(foliageToClear) : Map.of();
-        this.isCreative = isCreative;
-        this.buildMode = buildMode != null ? buildMode : (isCreative ? BuildMode.INSTANT : BuildMode.PROXIMITY);
-        this.dimension = dimension;
-        this.preset = preset;
-        this.boundToolId = boundToolId != null ? boundToolId : PlayerPaveletData.getDefaultBoundTool();
-        this.allowPaletteBlockMatch = allowPaletteBlockMatch;
-        this.personalPreset = personalPreset;
+    protected PathBuildTask(Builder builder) {
+        this.playerId = Objects.requireNonNull(builder.playerId, "playerId must not be null");
+        this.plannedGroundPositions = List.copyOf(builder.plannedGroundPositions);
+        this.targetBlockStates = Map.copyOf(builder.targetBlockStates);
+        this.foliageToClear = Map.copyOf(builder.foliageToClear);
+        this.isCreative = builder.isCreative;
+        this.buildMode = builder.buildMode != null
+                ? builder.buildMode
+                : (this.isCreative ? BuildMode.INSTANT : BuildMode.PROXIMITY);
+        this.dimension = builder.dimension;
+        this.preset = builder.preset;
+        this.boundToolId = builder.boundToolId != null
+                ? builder.boundToolId
+                : PlayerPaveletData.getDefaultBoundTool();
+        this.allowPaletteBlockMatch = builder.allowPaletteBlockMatch;
+        this.personalPreset = builder.personalPreset != null
+                ? builder.personalPreset
+                : !this.allowPaletteBlockMatch;
         this.remainingPositions = new LinkedHashSet<>(this.plannedGroundPositions);
-    }
-
-    public boolean isPersonalPreset() {
-        return personalPreset;
-    }
-
-    public PathBuildTask(
-            UUID playerId,
-            List<BlockPos> plannedGroundPositions,
-            Map<BlockPos, BlockState> targetBlockStates,
-            Map<BlockPos, List<BlockPos>> foliageToClear,
-            boolean isCreative,
-            BuildMode buildMode,
-            ResourceKey<Level> dimension
-    ) {
-        this(playerId, plannedGroundPositions, targetBlockStates, foliageToClear, isCreative, buildMode, dimension, null, null);
-    }
-
-    public PathBuildTask(
-            UUID playerId,
-            List<BlockPos> plannedGroundPositions,
-            Map<BlockPos, BlockState> targetBlockStates,
-            Map<BlockPos, List<BlockPos>> foliageToClear,
-            boolean isCreative,
-            BuildMode buildMode
-    ) {
-        this(playerId, plannedGroundPositions, targetBlockStates, foliageToClear, isCreative, buildMode, null, null, null);
-    }
-
-    public PathBuildTask(
-            UUID playerId,
-            List<BlockPos> plannedGroundPositions,
-            Map<BlockPos, BlockState> targetBlockStates,
-            Map<BlockPos, List<BlockPos>> foliageToClear,
-            boolean isCreative
-    ) {
-        this(playerId, plannedGroundPositions, targetBlockStates, foliageToClear, isCreative,
-                isCreative ? BuildMode.INSTANT : BuildMode.PROXIMITY, null, null, null);
     }
 
     public synchronized int executeBatch(LevelAccessor world, Container container, ItemStack toolStack, int budget) {
@@ -209,28 +224,17 @@ public class PathBuildTask {
                         ? serverLevel.getServer().getPlayerList().getPlayer(playerId) : null;
 
         while (!remainingPositions.isEmpty() && attemptedCount < budget && !cancelled) {
-            BlockPos groundPos;
-
-            if (buildMode == BuildMode.PROXIMITY && serverPlayer != null) {
-                groundPos = findClosestBuildableBlock(
-                        serverPlayer.position(), reachDistance, world, serverLevel, container, useProgressiveMaterials);
-                if (groundPos == null) {
-                    break;
-                }
-            } else if (useProgressiveMaterials) {
-                groundPos = findNextBuildableBlock(world, serverLevel, container);
-                if (groundPos == null) {
-                    break;
-                }
-            } else {
-                groundPos = remainingPositions.iterator().next();
+            BlockPos groundPos = selectNextPosition(
+                    world, serverLevel, serverPlayer, container, reachDistance, useProgressiveMaterials);
+            if (groundPos == null) {
+                break;
             }
 
             if (serverLevel != null && !serverLevel.hasChunkAt(groundPos)) {
                 if (buildMode == BuildMode.PROXIMITY) {
                     break;
                 }
-                // In INSTANT mode, skip & refund unloaded positions so the queue never stalls forever
+                // In INSTANT mode, skip and refund unloaded positions so the queue never stalls forever
                 skippedRefunds = accumulateRefund(skippedRefunds, resolveRefundItemForPosition(groundPos, world, targetBlockStates.get(groundPos)));
                 remainingPositions.remove(groundPos);
                 deductedItemsByPos.remove(groundPos);
@@ -247,7 +251,7 @@ public class PathBuildTask {
                 BlockState currentState = world.getBlockState(groundPos);
                 boolean needsGroundMutation = DurabilityManager.shouldMutate(currentState, targetState);
 
-                // Re-validate TOCTOU world safety & Survival placeability before mutating
+                // Re-validate world safety and Survival placeability before mutating
                 if (needsGroundMutation) {
                     boolean unsafeGround = !isCurrentGroundSafeToMutate(currentState)
                             || (!isCreative && !InventoryValidator.isSurvivalPlaceableTarget(targetState));
@@ -261,7 +265,6 @@ public class PathBuildTask {
                         continue;
                     }
                 } else {
-                    // Ground already matches targetState (idempotent): refund any tracked upfront item for this pos
                     Item alreadyDeducted = deductedItemsByPos.remove(groundPos);
                     if (alreadyDeducted != null && alreadyDeducted != Items.AIR) {
                         skippedRefunds = accumulateRefund(skippedRefunds, alreadyDeducted);
@@ -310,12 +313,9 @@ public class PathBuildTask {
                         }
                     }
 
-                    // Deduct exact 1 item right before applying tool wear and placing the block
-                    if (progressiveNeededItem != null) {
-                        if (!InventoryValidator.deductMaterial(container, progressiveNeededItem, 1)) {
-                            this.pausedMissingItem = progressiveNeededItem;
-                            break;
-                        }
+                    if (progressiveNeededItem != null && !InventoryValidator.deductMaterial(container, progressiveNeededItem, 1)) {
+                        this.pausedMissingItem = progressiveNeededItem;
+                        break;
                     }
 
                     if (shouldWearTool) {
@@ -323,8 +323,8 @@ public class PathBuildTask {
                         woreTool = true;
                     }
 
-                    // Clear foliage BEFORE replacing ground so non-soil targets (e.g. dirt_path/cobblestone)
-                    // do not pop off surface plants via vanilla neighbor updates before Creative snapshotting runs
+                    // Clear foliage before replacing ground so non-soil targets (e.g. dirt_path/cobblestone)
+                    // do not pop off surface plants via neighbor updates before Creative snapshotting runs
                     if (foliage != null && !foliage.isEmpty()) {
                         clearValidFoliageSafely(world, serverLevel, serverPlayer, foliage);
                     }
@@ -334,7 +334,6 @@ public class PathBuildTask {
                     }
                     world.setBlock(groundPos, targetState, Block.UPDATE_ALL);
                 } else if (foliage != null && !foliage.isEmpty()) {
-                    // Ground already matches target; still clear still-valid corridor foliage safely
                     clearValidFoliageSafely(world, serverLevel, serverPlayer, foliage);
                 }
 
@@ -367,6 +366,40 @@ public class PathBuildTask {
             }
         }
 
+        flushSkippedRefundsAndNotifications(serverPlayer, container, skippedRefunds, hadProtectedSkip, hadUnloadedSkip);
+
+        if (isComplete()) {
+            commitCreativeHistoryIfNeeded(world);
+        }
+
+        return executedCount;
+    }
+
+    private BlockPos selectNextPosition(
+            LevelAccessor world,
+            ServerLevel serverLevel,
+            ServerPlayer serverPlayer,
+            Container container,
+            double reachDistance,
+            boolean useProgressiveMaterials
+    ) {
+        if (buildMode == BuildMode.PROXIMITY && serverPlayer != null) {
+            return findClosestBuildableBlock(
+                    serverPlayer.position(), reachDistance, world, serverLevel, container, useProgressiveMaterials);
+        }
+        if (useProgressiveMaterials) {
+            return findNextBuildableBlock(world, serverLevel, container);
+        }
+        return remainingPositions.iterator().next();
+    }
+
+    private void flushSkippedRefundsAndNotifications(
+            ServerPlayer serverPlayer,
+            Container container,
+            Map<Item, Integer> skippedRefunds,
+            boolean hadProtectedSkip,
+            boolean hadUnloadedSkip
+    ) {
         if (skippedRefunds != null && !skippedRefunds.isEmpty()) {
             if (serverPlayer != null) {
                 ContainerDepositHelper.refundToPlayer(serverPlayer, skippedRefunds);
@@ -377,24 +410,24 @@ public class PathBuildTask {
 
         if (hadProtectedSkip && serverPlayer != null && !protectedSkipNotified) {
             protectedSkipNotified = true;
-            String msg = progressiveMaterialDeduction
-                    ? "§7[§6Pavelet§7] §eSome protected or modified positions were skipped."
-                    : "§7[§6Pavelet§7] §eSome protected or modified positions were skipped and their materials were refunded.";
-            serverPlayer.sendSystemMessage(Component.literal(msg), false);
+            serverPlayer.sendSystemMessage(
+                    progressiveMaterialDeduction
+                            ? PaveletMessages.warn("pavelet.hud.skipped_protected",
+                                    "Some protected or modified positions were skipped.")
+                            : PaveletMessages.warn("pavelet.hud.skipped_protected_refund",
+                                    "Some protected or modified positions were skipped and their materials were refunded."),
+                    false);
         }
         if (hadUnloadedSkip && serverPlayer != null && !unloadedSkipNotified) {
             unloadedSkipNotified = true;
-            String msg = progressiveMaterialDeduction
-                    ? "§7[§6Pavelet§7] §eSome positions in unloaded chunks were skipped."
-                    : "§7[§6Pavelet§7] §eSome positions in unloaded chunks were skipped and their materials were refunded.";
-            serverPlayer.sendSystemMessage(Component.literal(msg), false);
+            serverPlayer.sendSystemMessage(
+                    progressiveMaterialDeduction
+                            ? PaveletMessages.warn("pavelet.hud.skipped_unloaded",
+                                    "Some positions in unloaded chunks were skipped.")
+                            : PaveletMessages.warn("pavelet.hud.skipped_unloaded_refund",
+                                    "Some positions in unloaded chunks were skipped and their materials were refunded."),
+                    false);
         }
-
-        if (isComplete()) {
-            commitCreativeHistoryIfNeeded(world);
-        }
-
-        return executedCount;
     }
 
     private Map<Item, Integer> accumulateRefund(Map<Item, Integer> map, Item item) {
@@ -409,7 +442,7 @@ public class PathBuildTask {
     }
 
     /**
-     * TOCTOU safety guard ensuring a ground block has not been replaced with an ore,
+     * Safety guard checking that a ground block has not been replaced with an ore,
      * player structure, fluid, or non-matching block since path planning.
      */
     protected boolean isCurrentGroundSafeToMutate(BlockState currentState) {
@@ -429,9 +462,8 @@ public class PathBuildTask {
     }
 
     /**
-     * Re-validates foliage positions against TOCTOU modifications, checks 3D claim/spawn protection
-     * atomically for DoublePlantBlock halves, snapshots Creative states BEFORE destruction,
-     * and destroys top-down (descending Y) to avoid cascading double-plant breakage.
+     * Re-validates foliage positions, checks claim/spawn protection atomically for DoublePlantBlock halves,
+     * snapshots Creative states before destruction, and removes blocks top-down.
      */
     private void clearValidFoliageSafely(
             LevelAccessor world,
@@ -439,14 +471,13 @@ public class PathBuildTask {
             ServerPlayer serverPlayer,
             List<BlockPos> plannedFoliage
     ) {
-        // 1. Filter to positions that are STILL replaceable foliage and loaded
         LinkedHashMap<BlockPos, BlockState> validFoliage = new LinkedHashMap<>();
         for (BlockPos pos : plannedFoliage) {
             if (pos == null) continue;
             if (serverLevel != null && !serverLevel.hasChunkAt(pos)) continue;
             BlockState state = world.getBlockState(pos);
             if (!FoliageClearer.isReplaceableFoliage(state)) {
-                continue; // TOCTOU guard: block was changed to something non-foliage (e.g. chest)
+                continue;
             }
             validFoliage.put(pos.immutable(), state);
         }
@@ -455,7 +486,6 @@ public class PathBuildTask {
             return;
         }
 
-        // 2. Identify allowed positions (for DoublePlantBlock, BOTH halves must be permitted)
         Set<BlockPos> blockedDoublePlantHalves = new HashSet<>();
         List<BlockPos> allowedPositions = new ArrayList<>();
         LinkedHashMap<BlockPos, BlockState> extraPartners = new LinkedHashMap<>();
@@ -473,7 +503,6 @@ public class PathBuildTask {
                 continue;
             }
 
-            // If this is a DoublePlantBlock, also verify its partner half is loaded & unprotected
             BlockPos partner = getDoublePlantPartner(pos, state);
             if (partner != null) {
                 BlockState partnerState = world.getBlockState(partner);
@@ -484,7 +513,6 @@ public class PathBuildTask {
                         blockedDoublePlantHalves.add(partner);
                         continue;
                     }
-                    // Defer adding partner until after iteration to avoid ConcurrentModificationException
                     if (!validFoliage.containsKey(partner)) {
                         extraPartners.putIfAbsent(partner.immutable(), partnerState);
                     }
@@ -507,7 +535,7 @@ public class PathBuildTask {
             return;
         }
 
-        // 3. Snapshot all states BEFORE destroying anything (prevents upper half of DoublePlantBlock reading as AIR)
+        // Snapshot all states before destroying anything so upper halves of DoublePlantBlock are not read as AIR
         if (isCreative) {
             for (BlockPos pos : allowedPositions) {
                 BlockState beforeState = validFoliage.get(pos);
@@ -517,7 +545,7 @@ public class PathBuildTask {
             }
         }
 
-        // 4. Destroy in descending Y order (top-down) so upper halves are removed cleanly before lower halves
+        // Destroy top-down so upper halves are removed cleanly before lower halves
         allowedPositions.sort(Comparator.comparingInt((BlockPos p) -> p.getY()).reversed());
         for (BlockPos pos : allowedPositions) {
             world.destroyBlock(pos, false, serverPlayer, 512);
@@ -797,6 +825,7 @@ public class PathBuildTask {
     public BuildMode getBuildMode() { return buildMode; }
     public ResourceKey<Level> getDimension() { return dimension; }
     public Identifier getBoundToolId() { return boundToolId; }
+    public boolean isPersonalPreset() { return personalPreset; }
     public synchronized int getSkippedCount() { return skippedCount; }
     public synchronized int getCurrentProgressIndex() { return Math.max(0, plannedGroundPositions.size() - remainingPositions.size() - skippedCount); }
     public synchronized int getEffectiveTotalBlocks() { return Math.max(0, plannedGroundPositions.size() - skippedCount); }

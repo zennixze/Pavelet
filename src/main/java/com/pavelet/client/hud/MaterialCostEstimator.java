@@ -41,7 +41,7 @@ public final class MaterialCostEstimator {
             int totalBlocks,
             Map<Item, Integer> required,
             Map<Item, Integer> missing,
-            Map<String, com.pavelet.economy.ToolRequirementResolver.ToolDurabilitySummary> toolCosts,
+            Map<String, ToolRequirementResolver.ToolDurabilitySummary> toolCosts,
             boolean isSufficient,
             double sufficientRatio
     ) {
@@ -52,14 +52,14 @@ public final class MaterialCostEstimator {
         }
 
         public CostSummary(int totalBlocks, Map<Item, Integer> required, Map<Item, Integer> missing,
-                           Map<String, com.pavelet.economy.ToolRequirementResolver.ToolDurabilitySummary> toolCosts, boolean isSufficient) {
+                           Map<String, ToolRequirementResolver.ToolDurabilitySummary> toolCosts, boolean isSufficient) {
             this(totalBlocks, required, missing, toolCosts, isSufficient, calculateRatio(required, missing, toolCosts));
         }
 
         private static double calculateRatio(
                 Map<Item, Integer> required,
                 Map<Item, Integer> missing,
-                Map<String, com.pavelet.economy.ToolRequirementResolver.ToolDurabilitySummary> toolCosts
+                Map<String, ToolRequirementResolver.ToolDurabilitySummary> toolCosts
         ) {
             double itemRatio = 1.0;
             if (required != null && !required.isEmpty()) {
@@ -207,7 +207,7 @@ public final class MaterialCostEstimator {
      * Counts the total items in container, delegating to InventoryValidator for deep Shulker Box scanning.
      */
     public static int countItem(Container container, Item item) {
-        return com.pavelet.economy.InventoryValidator.countItem(container, item);
+        return InventoryValidator.countItem(container, item);
     }
 
     /**

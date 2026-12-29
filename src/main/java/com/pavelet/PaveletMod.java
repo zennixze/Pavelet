@@ -1,13 +1,40 @@
 package com.pavelet;
 
+import com.pavelet.config.PaveletConfig;
+import com.pavelet.core.generator.PathBuildQueue;
+import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPresetManager;
+import com.pavelet.network.PaveletPayloads;
+import com.pavelet.network.s2c.BuildProgressPayload;
+import com.pavelet.network.s2c.SyncPlayerDataPayload;
+import com.pavelet.network.s2c.SyncPresetsPayload;
+import com.pavelet.network.s2c.SyncServerConfigPayload;
+import com.pavelet.network.s2c.SyncWaypointsPayload;
+import com.pavelet.server.command.PaveletCommand;
+import com.pavelet.server.history.CreativePathHistoryManager;
+import com.pavelet.server.interaction.ServerCoopBroadcastHelper;
+import com.pavelet.server.interaction.ServerInteractionHandler;
+import com.pavelet.server.session.ServerWaypointSession;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.world.level.LevelAccessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Common entrypoint for the Pavelet mod.
@@ -21,188 +48,167 @@ public class PaveletMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("[Pavelet] Initializing Pavelet Common Mod...");
 
-        // Load configuration
-        com.pavelet.config.PaveletConfig.load();
-
-        // Eagerly initialize and load path presets (built-in + config directory)
+        PaveletConfig.load();
         PathPresetManager.init();
 
-        // Ensure static initialization of data attachments
         if (PlayerPaveletData.ATTACHMENT == null) {
             LOGGER.warn("[Pavelet] Failed to initialize player pavelet data attachment");
         }
 
-        // Register network payloads
-        com.pavelet.network.PaveletPayloads.registerPayloads();
+        PaveletPayloads.registerPayloads();
 
-        // Register data reload listener for presets
         ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(
                 Identifier.fromNamespaceAndPath(MOD_ID, "path_presets"),
                 new PathPresetManager()
         );
 
-        // Register multi-tick build queue server tick
-        com.pavelet.core.generator.PathBuildQueue.registerServerTick();
+        PathBuildQueue.registerServerTick();
+        ServerInteractionHandler.registerInteractionHandlers();
+        CommandRegistrationCallback.EVENT.register(PaveletCommand::register);
 
-        // Register interaction callbacks and C2S payload handlers
-        com.pavelet.server.interaction.ServerInteractionHandler.registerInteractionHandlers();
-
-        // Register Brigadier commands
-        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
-                com.pavelet.server.command.PaveletCommand::register
-        );
-
-        // Persist data across player respawn (death / returning from the End)
-        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
-            PlayerPaveletData oldData = com.pavelet.server.interaction.ServerInteractionHandler.getPlayerData(oldPlayer);
+        // Persist player data across respawn (death or returning from the End)
+        ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
+            PlayerPaveletData oldData = ServerInteractionHandler.getPlayerData(oldPlayer);
             if (PlayerPaveletData.ATTACHMENT != null && oldData != null) {
                 newPlayer.setAttached(PlayerPaveletData.ATTACHMENT, oldData);
             }
         });
 
-        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            PlayerPaveletData data = com.pavelet.server.interaction.ServerInteractionHandler.getPlayerData(newPlayer);
-            com.pavelet.server.interaction.ServerInteractionHandler.syncPlayerData(newPlayer, data);
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            PlayerPaveletData data = ServerInteractionHandler.getPlayerData(newPlayer);
+            ServerInteractionHandler.syncPlayerData(newPlayer, data);
 
             boolean dimChanged = oldPlayer != null && newPlayer != null
                     && !oldPlayer.level().dimension().equals(newPlayer.level().dimension());
             if (dimChanged) {
                 handlePlayerDimensionChange(newPlayer, oldPlayer.level());
             } else if (!alive && newPlayer != null) {
-                // Same-dimension death: cancel & safely refund any active task to the live respawned player
-                net.minecraft.world.level.LevelAccessor originWorld = oldPlayer != null ? oldPlayer.level() : newPlayer.level();
-                boolean hadUpfrontDeductions = com.pavelet.core.generator.PathBuildQueue.getInstance()
+                // Same-dimension death: cancel and refund any active task to the live respawned player
+                LevelAccessor originWorld = oldPlayer != null ? oldPlayer.level() : newPlayer.level();
+                boolean hadUpfrontDeductions = PathBuildQueue.getInstance()
                         .getActiveTask(newPlayer.getUUID())
-                        .map(com.pavelet.core.generator.PathBuildTask::hasUpfrontDeductions)
+                        .map(PathBuildTask::hasUpfrontDeductions)
                         .orElse(false);
-                boolean cancelled = com.pavelet.core.generator.PathBuildQueue.getInstance().cancelAndRefundTask(newPlayer, originWorld);
+                boolean cancelled = PathBuildQueue.getInstance().cancelAndRefundTask(newPlayer, originWorld);
                 if (cancelled) {
-                    String msg = hadUpfrontDeductions
-                            ? "§7[§6Pavelet§7] §ePath construction cancelled on death. Remaining materials refunded."
-                            : "§7[§6Pavelet§7] §ePath construction cancelled on death.";
-                    newPlayer.sendSystemMessage(net.minecraft.network.chat.Component.literal(msg), true);
-                    com.pavelet.server.interaction.ServerInteractionHandler.clearActiveBuildVisual(newPlayer);
-                    if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(newPlayer, com.pavelet.network.s2c.BuildProgressPayload.TYPE)) {
-                        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(
-                                newPlayer, new com.pavelet.network.s2c.BuildProgressPayload(0, 0, false, true));
+                    newPlayer.sendSystemMessage(
+                            hadUpfrontDeductions
+                                    ? PaveletMessages.warn("pavelet.hud.cancelled_death_refund",
+                                            "Path construction cancelled on death. Remaining materials refunded.")
+                                    : PaveletMessages.warn("pavelet.hud.cancelled_death",
+                                            "Path construction cancelled on death."),
+                            true);
+                    ServerInteractionHandler.clearActiveBuildVisual(newPlayer);
+                    if (ServerPlayNetworking.canSend(newPlayer, BuildProgressPayload.TYPE)) {
+                        ServerPlayNetworking.send(newPlayer, new BuildProgressPayload(0, 0, false, true));
                     }
                 }
             }
         });
 
-        // Cancel/refund active build tasks and clear waypoints when a player changes dimension
-        net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+        // Cancel/refund active build tasks and clear waypoints when changing dimension
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
                 (player, origin, destination) -> handlePlayerDimensionChange(player, origin)
         );
 
-        // Sync presets, server config, player data, and waypoints when a player joins the server
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            net.minecraft.server.level.ServerPlayer player = handler.getPlayer();
-            if (player != null && net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(handler, com.pavelet.network.s2c.SyncPresetsPayload.TYPE)) {
-                // 1. Sync all active registered presets
-                sender.sendPacket(new com.pavelet.network.s2c.SyncPresetsPayload(
+        // Sync presets, server config, player data, waypoints, and Co-Op routes on join
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayer player = handler.getPlayer();
+            if (player != null && ServerPlayNetworking.canSend(handler, SyncPresetsPayload.TYPE)) {
+                sender.sendPacket(new SyncPresetsPayload(
                         PathPresetManager.getAllPresetIds().stream()
                                 .map(PathPresetManager::getPreset)
-                                .filter(java.util.Objects::nonNull)
+                                .filter(Objects::nonNull)
                                 .toList()
                 ));
 
-                // 2. Sync authoritative server gameplay rules (with per-player custom preset permission)
-                if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(handler, com.pavelet.network.s2c.SyncServerConfigPayload.TYPE)) {
-                    sender.sendPacket(com.pavelet.network.s2c.SyncServerConfigPayload.fromConfig(
-                            com.pavelet.config.PaveletConfig.getInstance(), player));
+                if (ServerPlayNetworking.canSend(handler, SyncServerConfigPayload.TYPE)) {
+                    sender.sendPacket(SyncServerConfigPayload.fromConfig(PaveletConfig.getInstance(), player));
                 }
 
-                // 3. Sync player configuration data
-                PlayerPaveletData data = com.pavelet.server.interaction.ServerInteractionHandler.getPlayerData(player);
-                sender.sendPacket(com.pavelet.network.s2c.SyncPlayerDataPayload.fromData(data));
+                PlayerPaveletData data = ServerInteractionHandler.getPlayerData(player);
+                sender.sendPacket(SyncPlayerDataPayload.fromData(data));
 
-                // 4. Sync waypoint session if any
-                var session = com.pavelet.server.session.ServerWaypointSession.getSession(player.getUUID());
-                sender.sendPacket(new com.pavelet.network.s2c.SyncWaypointsPayload(session.getWaypoints()));
+                ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
+                sender.sendPacket(new SyncWaypointsPayload(session.getWaypoints()));
 
-                // 5. Sync nearby teammates' active Co-Op plotting/building routes on next server tick
-                server.execute(() -> com.pavelet.server.interaction.ServerCoopBroadcastHelper.syncActiveRoutesToViewer(player));
+                server.execute(() -> ServerCoopBroadcastHelper.syncActiveRoutesToViewer(player));
             } else if (player != null) {
                 // Vanilla client joining after a prior modded session with a personal preset: revert cleanly to default
-                PlayerPaveletData data = com.pavelet.server.interaction.ServerInteractionHandler.getPlayerData(player);
+                PlayerPaveletData data = ServerInteractionHandler.getPlayerData(player);
                 if (data != null && !PathPresetManager.hasPreset(data.activePreset())) {
-                    com.pavelet.server.interaction.ServerInteractionHandler.setPlayerData(
-                            player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
+                    ServerInteractionHandler.setPlayerData(player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
                 }
             }
         });
 
         // Clean up sessions, co-op previews, history, debounce caches, and refund build tasks on disconnect
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            net.minecraft.server.level.ServerPlayer player = handler.getPlayer();
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ServerPlayer player = handler.getPlayer();
             if (player != null) {
-                java.util.UUID uuid = player.getUUID();
-                com.pavelet.server.interaction.ServerCoopBroadcastHelper.removeActiveBuild(uuid);
-                if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                    com.pavelet.server.interaction.ServerCoopBroadcastHelper.broadcastCoopClear(player, serverLevel);
+                UUID uuid = player.getUUID();
+                ServerCoopBroadcastHelper.removeActiveBuild(uuid);
+                if (player.level() instanceof ServerLevel serverLevel) {
+                    ServerCoopBroadcastHelper.broadcastCoopClear(player, serverLevel);
                 }
-                com.pavelet.core.generator.PathBuildQueue.getInstance().cancelAndRefundTask(player);
-                com.pavelet.server.session.ServerWaypointSession.removeSession(uuid);
-                com.pavelet.server.history.CreativePathHistoryManager.getInstance().clearHistory(uuid);
-                com.pavelet.server.interaction.ServerInteractionHandler.removePlayer(uuid);
+                PathBuildQueue.getInstance().cancelAndRefundTask(player);
+                ServerWaypointSession.removeSession(uuid);
+                CreativePathHistoryManager.getInstance().clearHistory(uuid);
+                ServerInteractionHandler.removePlayer(uuid);
             }
         });
 
         // Clear all static/singleton server runtime state when stopping server (prevents cross-world leaks in SP/tests)
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            com.pavelet.core.generator.PathBuildQueue.getInstance().clear();
-            com.pavelet.server.interaction.ServerCoopBroadcastHelper.clearAllActiveBuilds();
-            com.pavelet.server.session.ServerWaypointSession.clearAll();
-            com.pavelet.server.history.CreativePathHistoryManager.getInstance().clearAll();
-            com.pavelet.server.interaction.ServerInteractionHandler.clearAllRuntimeState();
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            PathBuildQueue.getInstance().clear();
+            ServerCoopBroadcastHelper.clearAllActiveBuilds();
+            ServerWaypointSession.clearAll();
+            CreativePathHistoryManager.getInstance().clearAll();
+            ServerInteractionHandler.clearAllRuntimeState();
         });
     }
 
-    private static void handlePlayerDimensionChange(
-            net.minecraft.server.level.ServerPlayer player,
-            net.minecraft.world.level.LevelAccessor originWorld
-    ) {
+    private static void handlePlayerDimensionChange(ServerPlayer player, LevelAccessor originWorld) {
         if (player == null) {
             return;
         }
         // Re-sync PlayerPaveletData to the newly instantiated LocalPlayer after ClientboundRespawnPacket
-        PlayerPaveletData playerData = com.pavelet.server.interaction.ServerInteractionHandler.getPlayerData(player);
-        com.pavelet.server.interaction.ServerInteractionHandler.syncPlayerData(player, playerData);
+        PlayerPaveletData playerData = ServerInteractionHandler.getPlayerData(player);
+        ServerInteractionHandler.syncPlayerData(player, playerData);
 
-        java.util.UUID uuid = player.getUUID();
-        com.pavelet.server.interaction.ServerCoopBroadcastHelper.removeActiveBuild(uuid);
-        if (originWorld instanceof net.minecraft.server.level.ServerLevel originLevel) {
-            com.pavelet.server.interaction.ServerCoopBroadcastHelper.broadcastCoopClear(player, originLevel);
+        UUID uuid = player.getUUID();
+        ServerCoopBroadcastHelper.removeActiveBuild(uuid);
+        if (originWorld instanceof ServerLevel originLevel) {
+            ServerCoopBroadcastHelper.broadcastCoopClear(player, originLevel);
         }
-        var session = com.pavelet.server.session.ServerWaypointSession.getSession(uuid);
+        ServerWaypointSession session = ServerWaypointSession.getSession(uuid);
         if (!session.isEmpty() || session.canRedo()) {
             session.clearWaypoints();
-            com.pavelet.server.interaction.ServerInteractionHandler.syncWaypoints(player, session);
+            ServerInteractionHandler.syncWaypoints(player, session);
         }
 
         // Sync active Co-Op routes in the destination dimension immediately instead of waiting for heartbeat
-        if (player.level() instanceof net.minecraft.server.level.ServerLevel destLevel && destLevel.getServer() != null) {
-            destLevel.getServer().execute(() ->
-                    com.pavelet.server.interaction.ServerCoopBroadcastHelper.syncActiveRoutesToViewer(player));
+        if (player.level() instanceof ServerLevel destLevel && destLevel.getServer() != null) {
+            destLevel.getServer().execute(() -> ServerCoopBroadcastHelper.syncActiveRoutesToViewer(player));
         }
 
-        boolean hadUpfrontDeductions = com.pavelet.core.generator.PathBuildQueue.getInstance()
+        boolean hadUpfrontDeductions = PathBuildQueue.getInstance()
                 .getActiveTask(uuid)
-                .map(com.pavelet.core.generator.PathBuildTask::hasUpfrontDeductions)
+                .map(PathBuildTask::hasUpfrontDeductions)
                 .orElse(false);
-        boolean cancelled = com.pavelet.core.generator.PathBuildQueue.getInstance().cancelAndRefundTask(player, originWorld);
+        boolean cancelled = PathBuildQueue.getInstance().cancelAndRefundTask(player, originWorld);
         if (cancelled) {
-            String msg = hadUpfrontDeductions
-                    ? "§7[§6Pavelet§7] §ePath construction cancelled due to dimension change. Remaining materials refunded."
-                    : "§7[§6Pavelet§7] §ePath construction cancelled due to dimension change.";
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(msg), true);
-            net.minecraft.server.level.ServerLevel explicitOrigin =
-                    originWorld instanceof net.minecraft.server.level.ServerLevel level ? level : null;
-            com.pavelet.server.interaction.ServerInteractionHandler.clearActiveBuildVisual(player, explicitOrigin);
-            if (net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, com.pavelet.network.s2c.BuildProgressPayload.TYPE)) {
-                net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(
-                        player, new com.pavelet.network.s2c.BuildProgressPayload(0, 0, false, true));
+            player.sendSystemMessage(
+                    hadUpfrontDeductions
+                            ? PaveletMessages.warn("pavelet.hud.cancelled_dimension_refund",
+                                    "Path construction cancelled due to dimension change. Remaining materials refunded.")
+                            : PaveletMessages.warn("pavelet.hud.cancelled_dimension",
+                                    "Path construction cancelled due to dimension change."),
+                    true);
+            ServerLevel explicitOrigin = originWorld instanceof ServerLevel level ? level : null;
+            ServerInteractionHandler.clearActiveBuildVisual(player, explicitOrigin);
+            if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
+                ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
             }
         }
     }

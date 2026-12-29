@@ -1,6 +1,10 @@
 package com.pavelet.client.gui;
 
+import com.pavelet.util.PaveletMessages;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -175,10 +179,14 @@ public class BlockPickerScreen extends Screen {
                     }
                 }
             };
-            slotBtn.setTooltip(Tooltip.create(Component.translatableWithFallback(
-                    "pavelet.gui.picker.slot_tooltip",
-                    "§6%s\n§7%s\n§eClick to select",
-                    formatDisplayName(blockId), blockId.toString())));
+            slotBtn.setTooltip(Tooltip.create(
+                    PaveletMessages.styled(formatDisplayName(blockId), ChatFormatting.GOLD)
+                            .append("\n")
+                            .append(PaveletMessages.styled(blockId.toString(), ChatFormatting.GRAY))
+                            .append("\n")
+                            .append(Component.translatableWithFallback(
+                                    "pavelet.gui.picker.click_to_select",
+                                    "Click to select").withStyle(ChatFormatting.YELLOW))));
             this.slotButtons.add(slotBtn);
             this.addRenderableWidget(slotBtn);
         }
@@ -189,7 +197,7 @@ public class BlockPickerScreen extends Screen {
 
     private void selectBlock(Identifier blockId) {
         if (this.minecraft != null) {
-            this.minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         }
         if (this.onSelectBlock != null) this.onSelectBlock.accept(blockId);
         onClose();
@@ -238,7 +246,8 @@ public class BlockPickerScreen extends Screen {
 
         // Header Title
         extractor.centeredText(this.font,
-                Component.literal("§6§l").append(Component.translatableWithFallback("pavelet.gui.picker.title", "Select Palette Block")),
+                Component.translatableWithFallback("pavelet.gui.picker.title", "Select Palette Block")
+                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 this.width / 2, cardTop + 8, 0xFFFFFFFF);
 
         int totalPages = getTotalPages(this.cachedFilteredBlocks.size(), PAGE_SIZE);
@@ -246,14 +255,20 @@ public class BlockPickerScreen extends Screen {
 
         if (this.cachedFilteredBlocks.isEmpty()) {
             extractor.centeredText(this.font,
-                    Component.translatableWithFallback("pavelet.gui.picker.no_matches", "§7No matching blocks found for §e\"%s\"", this.searchQuery),
+                    Component.translatableWithFallback("pavelet.gui.picker.no_matches",
+                                    "No matching blocks found for \"%s\"",
+                                    PaveletMessages.styled(this.searchQuery, ChatFormatting.YELLOW))
+                            .withStyle(ChatFormatting.GRAY),
                     this.width / 2, gridStartY + 50, 0xFFAAAAAA);
         }
 
-        // Page Indicator (compact & clean without overlapping buttons)
+        // Page indicator
         int navY = gridStartY + ROWS * (SLOT_SIZE + SPACING) + 6;
-        String pageInfo = String.format("§e%d §7/ §e%d §8(%d)", this.currentPage + 1, totalPages, this.cachedFilteredBlocks.size());
-        extractor.centeredText(this.font, Component.literal(pageInfo), this.width / 2, navY + 5, 0xFFFFFFFF);
+        Component pageInfo = PaveletMessages.styled(String.valueOf(this.currentPage + 1), ChatFormatting.YELLOW)
+                .append(PaveletMessages.styled(" / ", ChatFormatting.GRAY))
+                .append(PaveletMessages.styled(String.valueOf(totalPages), ChatFormatting.YELLOW))
+                .append(PaveletMessages.styled(" (" + this.cachedFilteredBlocks.size() + ")", ChatFormatting.DARK_GRAY));
+        extractor.centeredText(this.font, pageInfo, this.width / 2, navY + 5, 0xFFFFFFFF);
 
         super.extractRenderState(extractor, mouseX, mouseY, delta);
     }

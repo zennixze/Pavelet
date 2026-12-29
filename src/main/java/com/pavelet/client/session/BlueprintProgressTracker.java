@@ -10,10 +10,12 @@ import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.network.c2s.WaypointActionPayload;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Map;
@@ -127,12 +129,16 @@ public final class BlueprintProgressTracker {
     /**
      * Formats compact live progress text for a locked Blueprint stencil HUD.
      */
-    public static String formatLockedProgress(ProgressSnapshot snapshot) {
+    public static MutableComponent formatLockedProgress(ProgressSnapshot snapshot) {
         if (snapshot == null || snapshot.totalBlocks() <= 0) {
-            return "§a✔ 0/0";
+            return PaveletMessages.styled("✔ 0/0", ChatFormatting.GREEN);
         }
-        return String.format("§aProgress: §f%d/%d §7(%d%%)",
-                snapshot.builtBlocks(), snapshot.totalBlocks(), snapshot.percentage());
+        return PaveletMessages.body(
+                "pavelet.hud.blueprint_progress",
+                "Progress: %s %s",
+                ChatFormatting.GREEN,
+                PaveletMessages.styled(snapshot.builtBlocks() + "/" + snapshot.totalBlocks(), ChatFormatting.WHITE),
+                PaveletMessages.styled("(" + snapshot.percentage() + "%)", ChatFormatting.GRAY));
     }
 
     /**
@@ -198,7 +204,11 @@ public final class BlueprintProgressTracker {
 
         PaveletHudOverlay.showActionBar(
                 client.player,
-                Component.translatable("pavelet.hud.blueprint_completed", totalBlocks)
+                PaveletMessages.blueprint(
+                        "pavelet.hud.blueprint_completed",
+                        "✔ Blueprint Completed! (%s blocks)",
+                        ChatFormatting.GREEN,
+                        totalBlocks)
         );
         PaveletHudOverlay.playWaypointConfirmSound(client.player);
     }

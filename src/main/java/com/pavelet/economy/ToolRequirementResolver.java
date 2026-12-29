@@ -134,36 +134,36 @@ public final class ToolRequirementResolver {
         }
         Item item = stack.getItem();
         if (toolTag.equals(ItemTags.SHOVELS)) {
-            return item == net.minecraft.world.item.Items.WOODEN_SHOVEL
-                    || item == net.minecraft.world.item.Items.STONE_SHOVEL
-                    || item == net.minecraft.world.item.Items.IRON_SHOVEL
-                    || item == net.minecraft.world.item.Items.GOLDEN_SHOVEL
-                    || item == net.minecraft.world.item.Items.DIAMOND_SHOVEL
-                    || item == net.minecraft.world.item.Items.NETHERITE_SHOVEL;
+            return item == Items.WOODEN_SHOVEL
+                    || item == Items.STONE_SHOVEL
+                    || item == Items.IRON_SHOVEL
+                    || item == Items.GOLDEN_SHOVEL
+                    || item == Items.DIAMOND_SHOVEL
+                    || item == Items.NETHERITE_SHOVEL;
         }
         if (toolTag.equals(ItemTags.PICKAXES)) {
-            return item == net.minecraft.world.item.Items.WOODEN_PICKAXE
-                    || item == net.minecraft.world.item.Items.STONE_PICKAXE
-                    || item == net.minecraft.world.item.Items.IRON_PICKAXE
-                    || item == net.minecraft.world.item.Items.GOLDEN_PICKAXE
-                    || item == net.minecraft.world.item.Items.DIAMOND_PICKAXE
-                    || item == net.minecraft.world.item.Items.NETHERITE_PICKAXE;
+            return item == Items.WOODEN_PICKAXE
+                    || item == Items.STONE_PICKAXE
+                    || item == Items.IRON_PICKAXE
+                    || item == Items.GOLDEN_PICKAXE
+                    || item == Items.DIAMOND_PICKAXE
+                    || item == Items.NETHERITE_PICKAXE;
         }
         if (toolTag.equals(ItemTags.AXES)) {
-            return item == net.minecraft.world.item.Items.WOODEN_AXE
-                    || item == net.minecraft.world.item.Items.STONE_AXE
-                    || item == net.minecraft.world.item.Items.IRON_AXE
-                    || item == net.minecraft.world.item.Items.GOLDEN_AXE
-                    || item == net.minecraft.world.item.Items.DIAMOND_AXE
-                    || item == net.minecraft.world.item.Items.NETHERITE_AXE;
+            return item == Items.WOODEN_AXE
+                    || item == Items.STONE_AXE
+                    || item == Items.IRON_AXE
+                    || item == Items.GOLDEN_AXE
+                    || item == Items.DIAMOND_AXE
+                    || item == Items.NETHERITE_AXE;
         }
         if (toolTag.equals(ItemTags.HOES)) {
-            return item == net.minecraft.world.item.Items.WOODEN_HOE
-                    || item == net.minecraft.world.item.Items.STONE_HOE
-                    || item == net.minecraft.world.item.Items.IRON_HOE
-                    || item == net.minecraft.world.item.Items.GOLDEN_HOE
-                    || item == net.minecraft.world.item.Items.DIAMOND_HOE
-                    || item == net.minecraft.world.item.Items.NETHERITE_HOE;
+            return item == Items.WOODEN_HOE
+                    || item == Items.STONE_HOE
+                    || item == Items.IRON_HOE
+                    || item == Items.GOLDEN_HOE
+                    || item == Items.DIAMOND_HOE
+                    || item == Items.NETHERITE_HOE;
         }
         return false;
     }

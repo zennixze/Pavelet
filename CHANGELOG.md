@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Localized Server & Client Messages**: Moved hardcoded server command, feedback, HUD, and Blueprint status messages into `en_us` and `id_id` using `translatableWithFallback` and `ChatFormatting` styling so vanilla clients keep readable English fallbacks while Pavelet clients see translated output.
+- **Code & Repository Cleanup**: Replaced inline fully qualified class names with imports, moved `PathBuildTask` construction to a builder, consolidated duplicate `PathGenerator` overloads and `CreativePathHistoryManager` undo/redo logic, narrowed GUI pagination fields to package-private, bumped the Mixin compatibility level to `JAVA_25`, and standardized punctuation across UI banners and tooltips.
+
 ## [1.0.0-beta.4+26.2] - 2026-12-25
 
 Direct in-game menu access without Mod Menu, zero-packet Blueprint client commands, accidental-build protection, onboarding hints, and full English/Indonesian GUI localization.

@@ -1,6 +1,7 @@
 package com.pavelet.client.session;
 
 import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.core.generator.PathGenerator;
 import com.pavelet.core.math.CatmullRomSpline;
 import com.pavelet.core.math.Point3d;
 import com.pavelet.core.math.SplineSampler;
@@ -171,7 +172,7 @@ public class ClientWaypointSession {
         cachedPreset = preset;
         cachedProtectCoreZone = protectCoreZone;
         cachedAllowPaletteBlockMatch = allowPaletteBlockMatch;
-        cachedPlannedStates = com.pavelet.core.generator.PathGenerator.computePlannedBlockStates(
+        cachedPlannedStates = PathGenerator.computePlannedBlockStates(
                 level, waypoints, preset, radius, protectCoreZone, allowPaletteBlockMatch);
         return cachedPlannedStates;
     }

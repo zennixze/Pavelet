@@ -14,6 +14,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -319,7 +321,7 @@ public class PathPresetManager implements ResourceManagerReloadListener {
         if (!includePersonal || PERSONAL_PRESETS.isEmpty()) {
             return getAllPresetIds();
         }
-        java.util.Set<Identifier> merged = new java.util.HashSet<>(PRESETS.keySet());
+        Set<Identifier> merged = new HashSet<>(PRESETS.keySet());
         merged.addAll(PERSONAL_PRESETS.keySet());
         if (merged.isEmpty()) {
             return List.of(FALLBACK_PRESET.id());
@@ -333,7 +335,7 @@ public class PathPresetManager implements ResourceManagerReloadListener {
         if (!includePersonal || PERSONAL_PRESETS.isEmpty()) {
             return List.copyOf(getAllPresets());
         }
-        Map<Identifier, PathPreset> merged = new java.util.HashMap<>(PERSONAL_PRESETS);
+        Map<Identifier, PathPreset> merged = new HashMap<>(PERSONAL_PRESETS);
         merged.putAll(PRESETS); // Server presets always take precedence on ID collisions
         if (merged.isEmpty()) {
             return List.of(FALLBACK_PRESET);

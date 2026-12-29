@@ -4,13 +4,17 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.pavelet.core.generator.PathBuildQueue;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 
 /**
  * Configuration model and handler for Pavelet.
@@ -29,9 +33,7 @@ public class PaveletConfig {
     public static final float MAX_GHOST_OPACITY = 0.85f;
     public static final float DEFAULT_GHOST_OPACITY = 0.55f;
 
-    // ==========================================
     // Client Options: Visuals & Controls
-    // ==========================================
 
     public boolean showWaypointPreview = true;
     public boolean showWaypointWidthPreview = true;
@@ -47,9 +49,7 @@ public class PaveletConfig {
     public boolean enableBlueprintAutoPick = false;
     public boolean confirmBeforeBuild = true;
 
-    // ==========================================
     // Common / Gameplay Defaults
-    // ==========================================
 
     public String defaultTool = "minecraft:wooden_shovel";
     public int defaultRadius = 3;
@@ -73,6 +73,7 @@ public class PaveletConfig {
         try {
             return FabricLoader.getInstance().getConfigDir().resolve("pavelet.json");
         } catch (Throwable ignored) {
+            // Standalone unit tests run without a bootstrapped FabricLoader
             return Path.of("config", "pavelet.json");
         }
     }
@@ -91,7 +92,7 @@ public class PaveletConfig {
         if (instance != null) {
             instance.validate();
             currentInstance = instance;
-            com.pavelet.core.generator.PathBuildQueue.getInstance().setBatchBudget(instance.ticksPerBatch);
+            PathBuildQueue.getInstance().setBatchBudget(instance.ticksPerBatch);
         }
     }
 
@@ -108,7 +109,7 @@ public class PaveletConfig {
                     applyLegacyMigrations(loaded, json);
                     loaded.validate();
                     currentInstance = loaded;
-                    com.pavelet.core.generator.PathBuildQueue.getInstance().setBatchBudget(loaded.ticksPerBatch);
+                    PathBuildQueue.getInstance().setBatchBudget(loaded.ticksPerBatch);
                     LOGGER.info("[Pavelet] Configuration loaded successfully from {}", path);
                     return;
                 }
@@ -121,7 +122,7 @@ public class PaveletConfig {
             LOGGER.warn("[Pavelet] Could not load config from disk, using defaults: {}", e.getMessage());
         }
         currentInstance.validate();
-        com.pavelet.core.generator.PathBuildQueue.getInstance().setBatchBudget(currentInstance.ticksPerBatch);
+        PathBuildQueue.getInstance().setBatchBudget(currentInstance.ticksPerBatch);
     }
 
     /**
@@ -137,9 +138,9 @@ public class PaveletConfig {
             Path tempPath = path.resolveSibling("pavelet.json.tmp");
             Files.writeString(tempPath, GSON.toJson(getInstance()), StandardCharsets.UTF_8);
             try {
-                Files.move(tempPath, path, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                Files.move(tempPath, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.move(tempPath, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tempPath, path, StandardCopyOption.REPLACE_EXISTING);
             }
             LOGGER.info("[Pavelet] Configuration saved successfully to {}", path);
         } catch (Exception e) {
@@ -180,7 +181,7 @@ public class PaveletConfig {
         if (style == null || style.isBlank()) {
             return GHOST_STYLE_TEXTURED;
         }
-        return switch (style.trim().toLowerCase(java.util.Locale.ROOT)) {
+        return switch (style.trim().toLowerCase(Locale.ROOT)) {
             case GHOST_STYLE_TINTED -> GHOST_STYLE_TINTED;
             case GHOST_STYLE_WIREFRAME -> GHOST_STYLE_WIREFRAME;
             default -> GHOST_STYLE_TEXTURED;

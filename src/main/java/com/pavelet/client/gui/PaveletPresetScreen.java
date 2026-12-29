@@ -1,18 +1,24 @@
 package com.pavelet.client.gui;
 
+import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.data.preset.PlacementZone;
+import com.pavelet.util.PaveletMessages;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -35,7 +41,7 @@ public class PaveletPresetScreen extends Screen {
     private final Screen parent;
     private int activeTab = 0; // 0: Presets, 1: Visuals, 2: Gameplay, 3: Materials
 
-    // --- Tab 0: Presets Draft State (in-memory until Save & Apply) ---
+    // Tab 0: Presets draft state (in-memory until Save & Apply)
     List<PathPreset> presets = new ArrayList<>();
     final Set<Identifier> dirtyPresetIds = new LinkedHashSet<>();
     final Set<Identifier> deletedPresetIds = new LinkedHashSet<>();
@@ -54,11 +60,11 @@ public class PaveletPresetScreen extends Screen {
     boolean activePresetEdited = false;
     boolean activePresetSelectionChanged = false;
     boolean activeRadiusEdited = false;
-    public int presetPageOffset = 0;
-    public int palettePageOffset = 0;
+    int presetPageOffset = 0;
+    int palettePageOffset = 0;
     final List<PaletteRowRenderer.PaletteIconSlot> paletteIconSlots = new ArrayList<>();
 
-    // --- Tab 1: Visuals State ---
+    // Tab 1: Visuals state
     boolean cfgShowWaypointPreview;
     boolean cfgShowWaypointWidthPreview;
     boolean cfgShowGhostLine;
@@ -140,11 +146,11 @@ public class PaveletPresetScreen extends Screen {
         return false;
     }
 
-    <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidgetHelper(T widget) {
+    <T extends GuiEventListener & Renderable & NarratableEntry> T addRenderableWidgetHelper(T widget) {
         return this.addRenderableWidget(widget);
     }
 
-    <T extends net.minecraft.client.gui.components.Renderable> T addRenderable(T renderable) {
+    <T extends Renderable> T addRenderable(T renderable) {
         return this.addRenderableOnly(renderable);
     }
 
@@ -195,7 +201,7 @@ public class PaveletPresetScreen extends Screen {
         this.presets.sort(Comparator.comparing(p -> p.id().toString()));
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.player != null) {
-            var data = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(mc.player);
+            var data = ClientInteractionHandler.getPlayerData(mc.player);
             Identifier activeId = data.activePreset();
             if (activeId != null) {
                 int idx = findPresetIndex(activeId);
@@ -290,7 +296,7 @@ public class PaveletPresetScreen extends Screen {
 
     private Component formatTabLabel(int tabIndex, Component baseLabel) {
         if (activeTab == tabIndex) {
-            return Component.literal("§e[ ").append(baseLabel).append(" ]");
+            return PaveletMessages.styled("[ ", ChatFormatting.YELLOW).append(baseLabel).append(" ]");
         }
         return baseLabel;
     }
@@ -303,15 +309,28 @@ public class PaveletPresetScreen extends Screen {
 
         Component statusBadge;
         if (this.minecraft == null || this.minecraft.level == null) {
-            statusBadge = Component.translatableWithFallback("pavelet.gui.badge.local_config", " §7[§bLocal Config§7]");
+            statusBadge = Component.literal(" ")
+                    .append(PaveletMessages.styled("[", ChatFormatting.GRAY))
+                    .append(Component.translatableWithFallback("pavelet.gui.badge.local_config", "Local Config").withStyle(ChatFormatting.AQUA))
+                    .append(PaveletMessages.styled("]", ChatFormatting.GRAY));
         } else if (PaveletServerState.isBlueprintMode()) {
-            statusBadge = PaveletConfig.getInstance().enableBlueprintAutoPick
-                    ? Component.translatableWithFallback("pavelet.gui.badge.blueprint_autopick", " §7[§eBlueprint • Auto-Pick§7]")
-                    : Component.translatableWithFallback("pavelet.gui.badge.blueprint_visual", " §7[§aBlueprint • Visual Only§7]");
+            boolean autoPick = PaveletConfig.getInstance().enableBlueprintAutoPick;
+            statusBadge = Component.literal(" ")
+                    .append(PaveletMessages.styled("[", ChatFormatting.GRAY))
+                    .append(autoPick
+                            ? Component.translatableWithFallback("pavelet.gui.badge.blueprint_autopick", "Blueprint • Auto-Pick").withStyle(ChatFormatting.YELLOW)
+                            : Component.translatableWithFallback("pavelet.gui.badge.blueprint_visual", "Blueprint • Visual Only").withStyle(ChatFormatting.GREEN))
+                    .append(PaveletMessages.styled("]", ChatFormatting.GRAY));
         } else if (this.minecraft.player != null && PaveletServerState.isVisualBlueprintOnly(this.minecraft.player)) {
-            statusBadge = Component.translatableWithFallback("pavelet.gui.badge.server_visual", " §7[§eServer • Visual Blueprint§7]");
+            statusBadge = Component.literal(" ")
+                    .append(PaveletMessages.styled("[", ChatFormatting.GRAY))
+                    .append(Component.translatableWithFallback("pavelet.gui.badge.server_visual", "Server • Visual Blueprint").withStyle(ChatFormatting.YELLOW))
+                    .append(PaveletMessages.styled("]", ChatFormatting.GRAY));
         } else {
-            statusBadge = Component.translatableWithFallback("pavelet.gui.badge.server_active", " §7[§aServer Active§7]");
+            statusBadge = Component.literal(" ")
+                    .append(PaveletMessages.styled("[", ChatFormatting.GRAY))
+                    .append(Component.translatableWithFallback("pavelet.gui.badge.server_active", "Server Active").withStyle(ChatFormatting.GREEN))
+                    .append(PaveletMessages.styled("]", ChatFormatting.GRAY));
         }
         Component titleComp = Component.translatable("pavelet.config.title").append(statusBadge);
         int titleW = this.font.width(titleComp);
@@ -397,14 +416,14 @@ public class PaveletPresetScreen extends Screen {
         if (rightSpace >= 50) {
             int kofiW = Math.min(54, rightSpace);
             this.addRenderableWidget(Button.builder(
-                    Component.literal("§d♥ §fKo-fi"),
+                    PaveletMessages.styled("♥ ", ChatFormatting.LIGHT_PURPLE).append(PaveletMessages.styled("Ko-fi", ChatFormatting.WHITE)),
                     ConfirmLinkScreen.confirmLink(this, KOFI_URL, true)
             ).tooltip(Tooltip.create(Component.translatable("pavelet.config.kofi.tooltip")))
                     .bounds(this.width - kofiW - 8, bottomY, kofiW, 18).build());
         } else if (rightSpace >= 20) {
             int kofiW = 20;
             this.addRenderableWidget(Button.builder(
-                    Component.literal("§d♥"),
+                    PaveletMessages.styled("♥", ChatFormatting.LIGHT_PURPLE),
                     ConfirmLinkScreen.confirmLink(this, KOFI_URL, true)
             ).tooltip(Tooltip.create(Component.translatable("pavelet.config.kofi.tooltip")))
                     .bounds(this.width - kofiW - 8, bottomY, kofiW, 18).build());

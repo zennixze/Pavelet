@@ -109,7 +109,7 @@ class BlueprintProgressTrackerTest {
     @DisplayName("formatLockedProgress formats built/total blocks and percentage clearly")
     void testFormatLockedProgress() {
         var snap = new BlueprintProgressTracker.ProgressSnapshot(8, 12, true);
-        assertThat(BlueprintProgressTracker.formatLockedProgress(snap))
+        assertThat(BlueprintProgressTracker.formatLockedProgress(snap).getString())
                 .contains("Progress:").contains("8/12").contains("(67%)");
     }
 

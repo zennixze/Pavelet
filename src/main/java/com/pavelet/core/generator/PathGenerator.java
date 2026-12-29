@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Service orchestrator for multi-node Catmull-Rom spline path generation
@@ -46,21 +47,7 @@ public final class PathGenerator {
             int radius,
             boolean isCreative
     ) {
-        return planSplinePath(world, container, playerId, waypoints, preset, radius, isCreative, null, Map.of());
-    }
-
-    public static PathPlanResult planSplinePath(
-            LevelAccessor world,
-            Container container,
-            UUID playerId,
-            List<BlockPos> waypoints,
-            PathPreset preset,
-            int radius,
-            boolean isCreative,
-            Identifier boundToolId,
-            Map<Item, Integer> escrowCredits
-    ) {
-        return planSplinePath(world, container, playerId, waypoints, preset, radius, isCreative, boundToolId, escrowCredits, true);
+        return planSplinePath(world, container, playerId, waypoints, preset, radius, isCreative, null, Map.of(), true);
     }
 
     public static PathPlanResult planSplinePath(
@@ -134,7 +121,7 @@ public final class PathGenerator {
         if (!isCreative) {
             List<Identifier> disallowed = InventoryValidator.findDisallowedSurvivalBlocks(world, plannedPositions, targetStates);
             if (!disallowed.isEmpty()) {
-                String list = disallowed.stream().limit(3).map(Identifier::toString).collect(java.util.stream.Collectors.joining(", "));
+                String list = disallowed.stream().limit(3).map(Identifier::toString).collect(Collectors.joining(", "));
                 return PathPlanResult.failure("Preset contains blocks that cannot be placed in Survival mode: " + list);
             }
         }
@@ -154,8 +141,17 @@ public final class PathGenerator {
         PathBuildTask.BuildMode mode = isCreative || !config.survivalProximityMode
                 ? PathBuildTask.BuildMode.INSTANT : PathBuildTask.BuildMode.PROXIMITY;
         ResourceKey<Level> dimension = (world instanceof Level lvl) ? lvl.dimension() : null;
-        return PathPlanResult.success(new PathBuildTask(
-                playerId, plannedPositions, targetStates, foliageMap, isCreative, mode, dimension, preset, boundToolId, allowPaletteBlockMatch));
+        return PathPlanResult.success(PathBuildTask.builder(playerId)
+                .positions(plannedPositions)
+                .targetStates(targetStates)
+                .foliage(foliageMap)
+                .creative(isCreative)
+                .buildMode(mode)
+                .dimension(dimension)
+                .preset(preset)
+                .boundToolId(boundToolId)
+                .allowPaletteBlockMatch(allowPaletteBlockMatch)
+                .build());
     }
 
     /**
@@ -174,17 +170,7 @@ public final class PathGenerator {
             PathPreset preset,
             int radius
     ) {
-        return computePlannedBlockStates(world, waypoints, preset, radius, PaveletConfig.getInstance().protectCoreZone);
-    }
-
-    public static Map<BlockPos, BlockState> computePlannedBlockStates(
-            LevelAccessor world,
-            List<BlockPos> waypoints,
-            PathPreset preset,
-            int radius,
-            boolean protectCoreZone
-    ) {
-        return computePlannedBlockStates(world, waypoints, preset, radius, protectCoreZone, true);
+        return computePlannedBlockStates(world, waypoints, preset, radius, PaveletConfig.getInstance().protectCoreZone, true);
     }
 
     public static Map<BlockPos, BlockState> computePlannedBlockStates(
@@ -287,21 +273,6 @@ public final class PathGenerator {
         }
 
         return result;
-    }
-
-    public static PathPlanResult planSplinePath(ServerLevel world, ServerPlayer player, List<BlockPos> waypoints, PathPreset preset, int radius) {
-        return planSplinePath(world, player, waypoints, preset, radius, Map.of());
-    }
-
-    public static PathPlanResult planSplinePath(
-            ServerLevel world,
-            ServerPlayer player,
-            List<BlockPos> waypoints,
-            PathPreset preset,
-            int radius,
-            Map<Item, Integer> escrowCredits
-    ) {
-        return planSplinePath(world, player, waypoints, preset, radius, escrowCredits, true);
     }
 
     public static PathPlanResult planSplinePath(

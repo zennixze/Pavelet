@@ -15,8 +15,10 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -454,14 +456,14 @@ public final class PaveletPresetEditorTabHelper {
             if (allPresetsLocked) {
                 Component banner = Component.translatableWithFallback(
                         "pavelet.gui.presets.banner.remote_locked",
-                        "Remote Server — Presets are read-only (select to activate)"
+                        "Remote Server: Presets are read-only (select to activate)"
                 ).withStyle(ChatFormatting.YELLOW);
                 screen.addRenderable(new StringWidget(rightX, rightY - 2, rightW, 11, banner, screen.getFont()));
                 rightY += 12;
             } else if (remoteAuthoritative && isServerOwned) {
                 Component banner = Component.translatableWithFallback(
                         "pavelet.gui.presets.banner.server_copy",
-                        "Server Preset (read-only) — Click Copy to customize"
+                        "Server Preset (read-only): Click Copy to customize"
                 ).withStyle(ChatFormatting.YELLOW);
                 screen.addRenderable(new StringWidget(rightX, rightY - 2, rightW, 11, banner, screen.getFont()));
                 rightY += 12;
@@ -470,11 +472,11 @@ public final class PaveletPresetEditorTabHelper {
                 Component banner = syncedToServer
                         ? Component.translatableWithFallback(
                                 "pavelet.gui.presets.banner.personal_synced",
-                                "Personal Preset (editable — synced to server)"
+                                "Personal Preset (editable, synced to server)"
                         ).withStyle(ChatFormatting.GREEN)
                         : Component.translatableWithFallback(
                                 "pavelet.gui.presets.banner.personal_blueprint",
-                                "Personal Preset (editable — Visual Blueprint)"
+                                "Personal Preset (editable, Visual Blueprint)"
                         ).withStyle(ChatFormatting.AQUA);
                 screen.addRenderable(new StringWidget(rightX, rightY - 2, rightW, 11, banner, screen.getFont()));
                 rightY += 12;
@@ -637,8 +639,7 @@ public final class PaveletPresetEditorTabHelper {
                     } else if (screen.getMinecraftInstance() != null) {
                         screen.newBlockInput.setTextColor(0xFFFF5555);
                         screen.getMinecraftInstance().getSoundManager().play(
-                                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                        net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(), 0.5F));
+                                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5F));
                     }
                 }
             }).tooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip

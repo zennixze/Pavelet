@@ -290,12 +290,12 @@ public final class InventoryValidator {
         if (state == null) {
             return false;
         }
-        return state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
-                || state.is(net.minecraft.world.level.block.Blocks.DIRT)
-                || state.is(net.minecraft.world.level.block.Blocks.COARSE_DIRT)
-                || state.is(net.minecraft.world.level.block.Blocks.ROOTED_DIRT)
-                || state.is(net.minecraft.world.level.block.Blocks.PODZOL)
-                || state.is(net.minecraft.world.level.block.Blocks.MYCELIUM);
+        return state.is(Blocks.GRASS_BLOCK)
+                || state.is(Blocks.DIRT)
+                || state.is(Blocks.COARSE_DIRT)
+                || state.is(Blocks.ROOTED_DIRT)
+                || state.is(Blocks.PODZOL)
+                || state.is(Blocks.MYCELIUM);
     }
 
     public static Item getRequiredItem(BlockState currentState, BlockState targetState) {
@@ -305,7 +305,7 @@ public final class InventoryValidator {
         if (currentState != null && currentState.equals(targetState)) {
             return Items.AIR; // Idempotent match: 0 items required
         }
-        if (targetState.is(net.minecraft.world.level.block.Blocks.DIRT_PATH)) {
+        if (targetState.is(Blocks.DIRT_PATH)) {
             if (currentState != null && isConvertibleToDirtPath(currentState)) {
                 return Items.AIR;
             }

@@ -2,6 +2,7 @@ package com.pavelet.economy;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -208,7 +209,7 @@ public final class ContainerDeepScanner {
                             remaining -= subTaken;
                             if (mutate) {
                                 templates.set(j, new ItemStackTemplate(
-                                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(subStack.getItem()),
+                                        BuiltInRegistries.ITEM.wrapAsHolder(subStack.getItem()),
                                         subStack.getCount(),
                                         subStack.getComponentsPatch()
                                 ));
@@ -266,7 +267,7 @@ public final class ContainerDeepScanner {
         if (items == null || items.isEmpty()) return true;
         if (container == null) return false;
 
-        // PHASE 1: Dry-run check ALL required items upfront (all-or-nothing gate)
+        // Dry-run check all required items upfront (all-or-nothing gate)
         for (Map.Entry<Item, Integer> entry : items.entrySet()) {
             Item item = entry.getKey();
             int count = entry.getValue() != null ? entry.getValue() : 0;
@@ -284,7 +285,7 @@ public final class ContainerDeepScanner {
             snapshot.add(stack.isEmpty() ? ItemStack.EMPTY : stack.copy());
         }
 
-        // PHASE 2: Execute atomic deduction with hard-fail sanity checks and rollback
+        // Execute atomic deduction with hard-fail sanity checks and rollback
         for (Map.Entry<Item, Integer> entry : items.entrySet()) {
             Item item = entry.getKey();
             int count = entry.getValue() != null ? entry.getValue() : 0;

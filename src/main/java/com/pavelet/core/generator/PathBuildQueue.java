@@ -1,11 +1,15 @@
 package com.pavelet.core.generator;
 
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.network.s2c.BuildProgressPayload;
 import com.pavelet.server.interaction.ServerCoopBroadcastHelper;
 import com.pavelet.server.interaction.ServerFeedbackFormatter;
 import com.pavelet.server.interaction.ServerInteractionHandler;
+import com.pavelet.server.session.ServerCustomPresetManager;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -290,79 +294,50 @@ public class PathBuildQueue {
             }
 
             if (player.level() instanceof ServerLevel serverLevel) {
-                // Cancel & refund if player switched to Spectator/Adventure, or if a Creative task lost Creative mode mid-build
+                // Cancel and refund if player switched to Spectator/Adventure, or if a Creative task lost Creative mode mid-build
                 boolean lostCreativePrivileges = task.isCreative()
                         && !(player.isCreative() || player.getAbilities().instabuild);
                 if (!ServerInteractionHandler.canPlayerModifyWorld(player) || lostCreativePrivileges) {
                     boolean hadUpfrontDeductions = task.hasUpfrontDeductions();
-                    task.cancel(player, resolveOriginWorld(task, serverLevel));
-                    it.remove();
-                    lastSentProgress.remove(playerId);
-                    lastPauseNotifyTick.remove(playerId);
-                    String cancelMsg = lostCreativePrivileges
-                            ? "§7[§6Pavelet§7] §eCreative path construction cancelled after leaving Creative mode."
+                    Component cancelMsg = lostCreativePrivileges
+                            ? PaveletMessages.warn("pavelet.hud.cancelled_left_creative",
+                                    "Creative path construction cancelled after leaving Creative mode.")
                             : (hadUpfrontDeductions
-                                    ? "§7[§6Pavelet§7] §ePath construction cancelled due to gamemode change. Remaining materials refunded."
-                                    : "§7[§6Pavelet§7] §ePath construction cancelled due to gamemode change.");
-                    player.sendSystemMessage(Component.literal(cancelMsg), true);
-                    ServerInteractionHandler.clearActiveBuildVisual(player);
-                    if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
-                        ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
-                    }
+                                    ? PaveletMessages.warn("pavelet.hud.cancelled_gamemode_refund",
+                                            "Path construction cancelled due to gamemode change. Remaining materials refunded.")
+                                    : PaveletMessages.warn("pavelet.hud.cancelled_gamemode",
+                                            "Path construction cancelled due to gamemode change."));
+                    cancelAndNotifyTask(it, playerId, player, task, resolveOriginWorld(task, serverLevel), cancelMsg, false);
                     continue;
                 }
 
-                if (!task.isCreative() && !com.pavelet.config.PaveletConfig.getInstance().allowSurvivalAutoBuild) {
-                    boolean hadUpfrontDeductions = task.hasUpfrontDeductions();
-                    task.cancel(player, resolveOriginWorld(task, serverLevel));
-                    it.remove();
-                    lastSentProgress.remove(playerId);
-                    lastPauseNotifyTick.remove(playerId);
-                    String cancelMsg = hadUpfrontDeductions
-                            ? "§7[§6Pavelet§7] §eSurvival auto-build was disabled by the server. Remaining materials refunded."
-                            : "§7[§6Pavelet§7] §eSurvival auto-build was disabled by the server.";
-                    player.sendSystemMessage(Component.literal(cancelMsg), true);
-                    ServerInteractionHandler.clearActiveBuildVisual(player);
-                    if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
-                        ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
-                    }
+                if (!task.isCreative() && !PaveletConfig.getInstance().allowSurvivalAutoBuild) {
+                    Component cancelMsg = task.hasUpfrontDeductions()
+                            ? PaveletMessages.warn("pavelet.hud.cancelled_autobuild_disabled_refund",
+                                    "Survival auto-build was disabled by the server. Remaining materials refunded.")
+                            : PaveletMessages.warn("pavelet.hud.cancelled_autobuild_disabled",
+                                    "Survival auto-build was disabled by the server.");
+                    cancelAndNotifyTask(it, playerId, player, task, resolveOriginWorld(task, serverLevel), cancelMsg, false);
                     continue;
                 }
 
-                if (task.isPersonalPreset()
-                        && !com.pavelet.server.session.ServerCustomPresetManager.isPlayerAllowedCustomPresets(player)) {
-                    boolean hadUpfrontDeductions = task.hasUpfrontDeductions();
-                    task.cancel(player, resolveOriginWorld(task, serverLevel));
-                    it.remove();
-                    lastSentProgress.remove(playerId);
-                    lastPauseNotifyTick.remove(playerId);
-                    String cancelMsg = hadUpfrontDeductions
-                            ? "§7[§6Pavelet§7] §eCustom personal presets were disabled by the server. Remaining materials refunded."
-                            : "§7[§6Pavelet§7] §eCustom personal presets were disabled by the server.";
-                    player.sendSystemMessage(Component.literal(cancelMsg), true);
-                    ServerInteractionHandler.clearActiveBuildVisual(player);
-                    if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
-                        ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
-                    }
+                if (task.isPersonalPreset() && !ServerCustomPresetManager.isPlayerAllowedCustomPresets(player)) {
+                    Component cancelMsg = task.hasUpfrontDeductions()
+                            ? PaveletMessages.warn("pavelet.hud.cancelled_personal_preset_refund",
+                                    "Custom personal presets were disabled by the server. Remaining materials refunded.")
+                            : PaveletMessages.warn("pavelet.hud.cancelled_personal_preset",
+                                    "Custom personal presets were disabled by the server.");
+                    cancelAndNotifyTask(it, playerId, player, task, resolveOriginWorld(task, serverLevel), cancelMsg, false);
                     continue;
                 }
 
                 if (task.getDimension() != null && !task.getDimension().equals(serverLevel.dimension())) {
-                    boolean hadUpfrontDeductions = task.hasUpfrontDeductions();
-                    LevelAccessor originWorld = resolveOriginWorld(task, serverLevel);
-                    task.cancel(player, originWorld);
-                    it.remove();
-                    lastSentProgress.remove(playerId);
-                    lastPauseNotifyTick.remove(playerId);
-                    String cancelMsg = hadUpfrontDeductions
-                            ? "§7[§6Pavelet§7] §ePath construction cancelled due to dimension change. Remaining materials refunded."
-                            : "§7[§6Pavelet§7] §ePath construction cancelled due to dimension change.";
-                    player.sendSystemMessage(Component.literal(cancelMsg), true);
-                    ServerInteractionHandler.clearActiveBuildVisual(player,
-                            originWorld instanceof ServerLevel originSl ? originSl : null);
-                    if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
-                        ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
-                    }
+                    Component cancelMsg = task.hasUpfrontDeductions()
+                            ? PaveletMessages.warn("pavelet.hud.cancelled_dimension_refund",
+                                    "Path construction cancelled due to dimension change. Remaining materials refunded.")
+                            : PaveletMessages.warn("pavelet.hud.cancelled_dimension",
+                                    "Path construction cancelled due to dimension change.");
+                    cancelAndNotifyTask(it, playerId, player, task, resolveOriginWorld(task, serverLevel), cancelMsg, true);
                     continue;
                 }
 
@@ -386,8 +361,13 @@ public class PathBuildQueue {
                             || (serverTickCounter - lastPauseTick) >= PAUSE_NOTIFY_INTERVAL_TICKS) {
                         lastPauseNotifyTick.put(playerId, serverTickCounter);
                         String itemName = ServerFeedbackFormatter.formatItemName(pausedMissing);
-                        player.sendSystemMessage(Component.literal(
-                                "§6[Pavelet] §ePaused — Missing " + itemName + " §7(Restock or /pvl cancel)"), true);
+                        Component pausedMsg = PaveletMessages.prefixed(
+                                "pavelet.hud.paused_missing_item",
+                                "Paused: Missing %s %s",
+                                ChatFormatting.YELLOW,
+                                itemName,
+                                PaveletMessages.body("pavelet.hud.paused_missing_hint", "(Restock or /pvl cancel)", ChatFormatting.GRAY));
+                        player.sendSystemMessage(pausedMsg, true);
                     }
                 } else {
                     lastPauseNotifyTick.remove(playerId);
@@ -410,6 +390,31 @@ public class PathBuildQueue {
                 lastSentProgress.remove(playerId);
                 lastPauseNotifyTick.remove(playerId);
             }
+        }
+    }
+
+    private void cancelAndNotifyTask(
+            Iterator<Map.Entry<UUID, PathBuildTask>> it,
+            UUID playerId,
+            ServerPlayer player,
+            PathBuildTask task,
+            LevelAccessor originWorld,
+            Component message,
+            boolean passExplicitOrigin
+    ) {
+        task.cancel(player, originWorld);
+        it.remove();
+        lastSentProgress.remove(playerId);
+        lastPauseNotifyTick.remove(playerId);
+        player.sendSystemMessage(message, true);
+        if (passExplicitOrigin) {
+            ServerInteractionHandler.clearActiveBuildVisual(
+                    player, originWorld instanceof ServerLevel originSl ? originSl : null);
+        } else {
+            ServerInteractionHandler.clearActiveBuildVisual(player);
+        }
+        if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
         }
     }
 

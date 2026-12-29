@@ -3,9 +3,11 @@ package com.pavelet.client.hud;
 import com.pavelet.client.input.PaveletKeyBindings;
 import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.data.attachment.PlayerPaveletData;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -56,14 +58,22 @@ public final class PaveletTooltipHandler {
                 ? "[" + openMenuKeyLabel + "]: Menu"
                 : "/pvl menu";
         Component line = data.enabled()
-                ? Component.translatableWithFallback(
-                        "pavelet.tooltip.bound_tool_on",
-                        "§6Pavelet: §aON §7(Shift+LMB: Toggle • %s)",
-                        menuHint)
-                : Component.translatableWithFallback(
-                        "pavelet.tooltip.bound_tool_off",
-                        "§6Pavelet: §7OFF (Shift+LMB: Enable • %s)",
-                        menuHint);
+                ? PaveletMessages.styled("Pavelet: ", ChatFormatting.GOLD)
+                        .append(PaveletMessages.body("pavelet.status.on", "ON", ChatFormatting.GREEN))
+                        .append(" ")
+                        .append(PaveletMessages.body(
+                                "pavelet.tooltip.bound_tool_on",
+                                "(Shift+LMB: Toggle • %s)",
+                                ChatFormatting.GRAY,
+                                menuHint))
+                : PaveletMessages.styled("Pavelet: ", ChatFormatting.GOLD)
+                        .append(PaveletMessages.body("pavelet.status.off", "OFF", ChatFormatting.GRAY))
+                        .append(" ")
+                        .append(PaveletMessages.body(
+                                "pavelet.tooltip.bound_tool_off",
+                                "(Shift+LMB: Enable • %s)",
+                                ChatFormatting.GRAY,
+                                menuHint));
         lines.add(line);
     }
 }

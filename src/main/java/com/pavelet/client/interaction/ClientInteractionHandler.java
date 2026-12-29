@@ -1,28 +1,43 @@
 package com.pavelet.client.interaction;
 
+import com.pavelet.client.hud.PaveletContextualHud;
 import com.pavelet.client.hud.PaveletHudOverlay;
 import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.client.session.BlueprintProgressTracker;
+import com.pavelet.client.session.ClientActiveBuildState;
 import com.pavelet.client.session.ClientWaypointSession;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
+import com.pavelet.data.preset.PathPresetManager;
+import com.pavelet.network.c2s.ToggleModePayload;
 import com.pavelet.network.c2s.WaypointActionPayload;
 import com.pavelet.server.session.ServerWaypointSession;
+import com.pavelet.util.PaveletMessages;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Handles client-side user interactions with path tools, managing the client waypoint session,
@@ -34,9 +49,7 @@ public final class ClientInteractionHandler {
 
     private static boolean registered = false;
 
-    private ClientInteractionHandler() {
-        // Utility class
-    }
+    private ClientInteractionHandler() {}
 
     /**
      * Registers client-side block use, item use callbacks, and auto-pick tick handler.
@@ -47,11 +60,11 @@ public final class ClientInteractionHandler {
         }
         registered = true;
 
-        net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback.EVENT.register(ClientInteractionHandler::onClientPreAttack);
+        ClientPreAttackCallback.EVENT.register(ClientInteractionHandler::onClientPreAttack);
         UseBlockCallback.EVENT.register(ClientInteractionHandler::onClientUseBlock);
         UseItemCallback.EVENT.register(ClientInteractionHandler::onClientUseItem);
-        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register(ClientInteractionHandler::onClientAttackBlock);
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(BlueprintAutoPickHandler::onClientTick);
+        AttackBlockCallback.EVENT.register(ClientInteractionHandler::onClientAttackBlock);
+        ClientTickEvents.END_CLIENT_TICK.register(BlueprintAutoPickHandler::onClientTick);
     }
 
     private static long lastToggleTimestamp = 0L;
@@ -74,7 +87,7 @@ public final class ClientInteractionHandler {
      * Computes a route fingerprint so modifying waypoints, preset, or radius invalidates any armed confirmation.
      */
     public static int computeBuildConfirmFingerprint(List<BlockPos> waypoints, Identifier presetId, int radius) {
-        return java.util.Objects.hash(waypoints, presetId, radius);
+        return Objects.hash(waypoints, presetId, radius);
     }
 
     /**
@@ -171,7 +184,7 @@ public final class ClientInteractionHandler {
     /**
      * Intercepts attack trigger (Left Click) before swinging or mining to perform Shift + Left Click mode toggle.
      */
-    public static boolean onClientPreAttack(net.minecraft.client.Minecraft client, LocalPlayer player, int clickCount) {
+    public static boolean onClientPreAttack(Minecraft client, LocalPlayer player, int clickCount) {
         if (player == null || !player.isShiftKeyDown() || !canUseClientInteraction(player)) {
             return false;
         }
@@ -186,8 +199,8 @@ public final class ClientInteractionHandler {
             }
             lastToggleTimestamp = now;
 
-            if (toggleModeLocal(player) && ClientPlayNetworking.canSend(com.pavelet.network.c2s.ToggleModePayload.TYPE)) {
-                ClientPlayNetworking.send(new com.pavelet.network.c2s.ToggleModePayload());
+            if (toggleModeLocal(player) && ClientPlayNetworking.canSend(ToggleModePayload.TYPE)) {
+                ClientPlayNetworking.send(new ToggleModePayload());
             }
             return true; // Cancel vanilla attack action completely
         }
@@ -198,7 +211,7 @@ public final class ClientInteractionHandler {
     /**
      * Intercepts block attacks (Left Click) to protect blocks from cracking when crouching with a bound tool.
      */
-    public static InteractionResult onClientAttackBlock(Player player, Level world, InteractionHand hand, BlockPos pos, net.minecraft.core.Direction direction) {
+    public static InteractionResult onClientAttackBlock(Player player, Level world, InteractionHand hand, BlockPos pos, Direction direction) {
         if (!world.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof LocalPlayer localPlayer)) {
             return InteractionResult.PASS;
         }
@@ -252,26 +265,30 @@ public final class ClientInteractionHandler {
             if (isServerSupported && !visualOnlyMode) {
                 if (session.size() < 2) {
                     resetPendingBuildConfirm();
-                    PaveletHudOverlay.showErrorMessage(localPlayer, Component.literal("§c[Pavelet] Need at least 2 waypoints to confirm path!"));
+                    PaveletHudOverlay.showErrorMessage(localPlayer,
+                            PaveletMessages.error("pavelet.hud.need_two_waypoints_confirm",
+                                    "Need at least 2 waypoints to confirm path!"));
                 } else {
                     PaveletConfig localCfg = PaveletConfig.getInstance();
                     PaveletConfig effectiveCfg = PaveletServerState.getEffectiveConfig();
                     int effectiveRadius = data.radiusOverride() > 0 ? data.radiusOverride() : effectiveCfg.defaultRadius;
                     int routeFingerprint = computeBuildConfirmFingerprint(session.getWaypoints(), data.activePreset(), effectiveRadius);
-                    boolean hasActiveBuild = com.pavelet.client.session.ClientActiveBuildState.getInstance().isActive()
-                            || com.pavelet.client.hud.PaveletContextualHud.isBuildInProgress();
+                    boolean hasActiveBuild = ClientActiveBuildState.getInstance().isActive()
+                            || PaveletContextualHud.isBuildInProgress();
                     if (consumeOrArmBuildConfirm(localCfg.confirmBeforeBuild, hasActiveBuild, routeFingerprint, now)) {
                         // Let server validate materials/durability/override before playing confirmation chime & message
                         ClientPlayNetworking.send(WaypointActionPayload.confirm());
                     } else {
-                        var activePreset = com.pavelet.data.preset.PathPresetManager.getClientPreset(data.activePreset());
+                        var activePreset = PathPresetManager.getClientPreset(data.activePreset());
                         String presetName = PaveletHudOverlay.resolvePresetDisplayName(activePreset, data.activePreset());
                         int blockCount = session.getOrComputePlannedStates(world, activePreset, effectiveRadius).size();
-                        localPlayer.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.1f);
-                        Component confirmPrompt = Component.translatableWithFallback(
+                        localPlayer.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.1f);
+                        Component confirmPrompt = PaveletMessages.warn(
                                 "pavelet.hud.confirm_build_prompt",
-                                "§7[§6Pavelet§7] §eConfirm build? §fShift+RMB §eagain within 3s §7(%d blocks, %s)",
-                                blockCount, presetName);
+                                "Confirm build? %s again within 3s %s",
+                                PaveletMessages.body("pavelet.input.shift_rmb", "Shift+RMB", ChatFormatting.WHITE),
+                                PaveletMessages.body("pavelet.hud.confirm_build_detail", "(%s blocks, %s)",
+                                        ChatFormatting.GRAY, blockCount, presetName));
                         if (PaveletHudOverlay.isActionBarFeedbackEnabled()) {
                             PaveletHudOverlay.showActionBar(localPlayer, confirmPrompt);
                         } else {
@@ -284,35 +301,42 @@ public final class ClientInteractionHandler {
                 // Shift + RMB toggles Lock <-> Unlock locally without sending auto-place packets
                 if (PaveletServerState.isStencilLocked()) {
                     PaveletServerState.setStencilLocked(false);
-                    com.pavelet.client.session.BlueprintProgressTracker.reset();
-                    localPlayer.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.0f);
-                    PaveletHudOverlay.showActionBar(localPlayer, Component.translatableWithFallback(
+                    BlueprintProgressTracker.reset();
+                    localPlayer.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.7f, 1.0f);
+                    PaveletHudOverlay.showActionBar(localPlayer, PaveletMessages.blueprint(
                             "pavelet.hud.blueprint_unlocked",
-                            "§7[§6Pavelet Blueprint§7] §aStencil unlocked! You can edit waypoints again."));
+                            "Stencil unlocked! You can edit waypoints again.",
+                            ChatFormatting.GREEN));
                 } else if (session.size() < 2) {
-                    PaveletHudOverlay.showErrorMessage(localPlayer, Component.literal("§c[Pavelet] Need at least 2 waypoints to lock blueprint stencil!"));
+                    PaveletHudOverlay.showErrorMessage(localPlayer,
+                            PaveletMessages.error("pavelet.blueprint.need_two_waypoints_lock",
+                                    "Need at least 2 waypoints to lock blueprint stencil!"));
                 } else {
                     PaveletConfig effectiveConfig = PaveletServerState.getEffectiveConfig();
                     int effectiveRadius = data.radiusOverride() > 0 ? data.radiusOverride() : effectiveConfig.defaultRadius;
-                    var activePreset = com.pavelet.data.preset.PathPresetManager.getClientPreset(data.activePreset());
+                    var activePreset = PathPresetManager.getClientPreset(data.activePreset());
                     var planned = session.getOrComputePlannedStates(world, activePreset, effectiveRadius);
-                    var snapshot = com.pavelet.client.session.BlueprintProgressTracker.evaluateProgress(
+                    var snapshot = BlueprintProgressTracker.evaluateProgress(
                             planned, world::hasChunkAt, world::getBlockState);
                     if (planned.isEmpty() || snapshot.isFullyBuilt()) {
-                        PaveletHudOverlay.showActionBar(localPlayer,
-                                Component.literal("§7[§6Pavelet Blueprint§7] §aRoute already matches ground — nothing left to build!"));
+                        PaveletHudOverlay.showActionBar(localPlayer, PaveletMessages.blueprint(
+                                "pavelet.blueprint.route_matches_ground",
+                                "Route already matches ground; nothing left to build!",
+                                ChatFormatting.GREEN));
                     } else {
                         PaveletServerState.setStencilLocked(true);
-                        com.pavelet.client.session.BlueprintProgressTracker.reset();
-                        localPlayer.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
+                        BlueprintProgressTracker.reset();
+                        localPlayer.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, 1.2f);
                         boolean autoPick = PaveletConfig.getInstance().enableBlueprintAutoPick;
                         Component lockMsg = autoPick
-                                ? Component.translatableWithFallback(
+                                ? PaveletMessages.blueprint(
                                         "pavelet.hud.blueprint_locked_autopick",
-                                        "§7[§6Pavelet Blueprint§7] §eStencil LOCKED (Auto-Pick ON)! Build freely or Shift+RMB to unlock.")
-                                : Component.translatableWithFallback(
+                                        "Stencil LOCKED (Auto-Pick ON)! Build freely or Shift+RMB to unlock.",
+                                        ChatFormatting.YELLOW)
+                                : PaveletMessages.blueprint(
                                         "pavelet.hud.blueprint_locked",
-                                        "§7[§6Pavelet Blueprint§7] §aStencil LOCKED (Visual Only)! Build freely or Shift+RMB to unlock.");
+                                        "Stencil LOCKED (Visual Only)! Build freely or Shift+RMB to unlock.",
+                                        ChatFormatting.GREEN);
                         PaveletHudOverlay.showActionBar(localPlayer, lockMsg);
                     }
                 }
@@ -329,7 +353,8 @@ public final class ClientInteractionHandler {
 
             // Normal Right-Click: Add waypoint node
             if (!isWithinReach(localPlayer, targetPos)) {
-                PaveletHudOverlay.showErrorMessage(localPlayer, Component.literal("§c[Pavelet] Waypoint out of reach!"));
+                PaveletHudOverlay.showErrorMessage(localPlayer,
+                        PaveletMessages.error("pavelet.hud.waypoint_out_of_reach", "Waypoint out of reach!"));
                 return InteractionResult.FAIL;
             }
 
@@ -337,11 +362,24 @@ public final class ClientInteractionHandler {
             if (status != ServerWaypointSession.AddWaypointStatus.ADDED) {
                 PaveletConfig effectiveConfig = PaveletServerState.getEffectiveConfig();
                 Component errorMsg = switch (status) {
-                    case TOO_CLOSE -> Component.literal("§c[Pavelet] Waypoint too close to previous point (< 1.5 blocks)!");
-                    case SEGMENT_TOO_LONG -> Component.literal("§c[Pavelet] Segment exceeds max segment length (" + effectiveConfig.maxSegmentLength + " blocks)!");
-                    case TOTAL_LENGTH_EXCEEDED -> Component.literal("§c[Pavelet] Path exceeds max total length (" + effectiveConfig.maxTotalPathLength + " blocks)!");
-                    case MAX_WAYPOINTS_REACHED -> Component.literal("§c[Pavelet] Maximum waypoint limit reached (" + ServerWaypointSession.MAX_WAYPOINTS + ")!");
-                    default -> Component.literal("§c[Pavelet] Invalid waypoint position!");
+                    case TOO_CLOSE -> PaveletMessages.error(
+                            "pavelet.hud.waypoint_too_close",
+                            "Waypoint too close to previous point (< 1.5 blocks)!");
+                    case SEGMENT_TOO_LONG -> PaveletMessages.error(
+                            "pavelet.hud.waypoint_segment_too_long",
+                            "Segment exceeds max segment length (%s blocks)!",
+                            effectiveConfig.maxSegmentLength);
+                    case TOTAL_LENGTH_EXCEEDED -> PaveletMessages.error(
+                            "pavelet.hud.waypoint_total_too_long",
+                            "Path exceeds max total length (%s blocks)!",
+                            effectiveConfig.maxTotalPathLength);
+                    case MAX_WAYPOINTS_REACHED -> PaveletMessages.error(
+                            "pavelet.hud.waypoint_max_reached",
+                            "Maximum waypoint limit reached (%s)!",
+                            ServerWaypointSession.MAX_WAYPOINTS);
+                    default -> PaveletMessages.error(
+                            "pavelet.hud.waypoint_invalid",
+                            "Invalid waypoint position!");
                 };
                 PaveletHudOverlay.showErrorMessage(localPlayer, errorMsg);
                 return InteractionResult.FAIL;
@@ -448,8 +486,8 @@ public final class ClientInteractionHandler {
             return false;
         }
         double reach = getClientReachDistance(player);
-        net.minecraft.world.phys.Vec3 eyePos = player.getEyePosition();
-        net.minecraft.world.phys.Vec3 targetCenter = net.minecraft.world.phys.Vec3.atCenterOf(targetPos);
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 targetCenter = Vec3.atCenterOf(targetPos);
         return eyePos.distanceToSqr(targetCenter) <= (reach * reach);
     }
 

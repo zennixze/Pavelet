@@ -1,7 +1,11 @@
 package com.pavelet.client.input;
 
+import com.pavelet.client.hud.PaveletHudOverlay;
+import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.client.session.BlueprintProgressTracker;
+import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
@@ -27,9 +31,7 @@ public final class ScrollInputHandler {
         void onAdjustRadius(int radius);
     }
 
-    private ScrollInputHandler() {
-        // Utility class
-    }
+    private ScrollInputHandler() {}
 
     /**
      * Intercepts mouse wheel scroll from MouseHandler mixin.
@@ -39,11 +41,11 @@ public final class ScrollInputHandler {
      */
     public static boolean handleMouseScroll(double verticalScroll) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !com.pavelet.client.interaction.ClientInteractionHandler.canUseClientInteraction(client.player)) {
+        if (client.player == null || !ClientInteractionHandler.canUseClientInteraction(client.player)) {
             return false;
         }
 
-        com.pavelet.config.PaveletConfig config = com.pavelet.config.PaveletConfig.getInstance();
+        PaveletConfig config = PaveletConfig.getInstance();
         if (!config.interceptMouseScroll) {
             return false;
         }
@@ -56,7 +58,7 @@ public final class ScrollInputHandler {
         boolean radiusModifier = PaveletKeyBindings.KEY_MODIFIER_RADIUS != null && PaveletKeyBindings.KEY_MODIFIER_RADIUS.isDown();
         boolean holdingTool = isHoldingPathTool(client.player);
 
-        PlayerPaveletData data = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(client.player);
+        PlayerPaveletData data = ClientInteractionHandler.getPlayerData(client.player);
         int currentRadius = data.radiusOverride();
         Identifier currentPreset = data.activePreset();
         List<Identifier> availablePresets = PathPresetManager.getAvailablePresetIds(
@@ -66,19 +68,19 @@ public final class ScrollInputHandler {
             @Override
             public void onSelectPreset(Identifier presetId) {
                 PathPreset preset = PathPresetManager.getClientPreset(presetId);
-                String name = com.pavelet.client.hud.PaveletHudOverlay.resolvePresetDisplayName(preset, presetId);
-                com.pavelet.client.hud.PaveletHudOverlay.showPresetSelected(client.player, presetId, name);
+                String name = PaveletHudOverlay.resolvePresetDisplayName(preset, presetId);
+                PaveletHudOverlay.showPresetSelected(client.player, presetId, name);
                 ClientPresetSyncHelper.selectAndSyncPreset(client, presetId);
-                com.pavelet.client.interaction.ClientInteractionHandler.resetPendingBuildConfirm();
+                ClientInteractionHandler.resetPendingBuildConfirm();
             }
 
             @Override
             public void onAdjustRadius(int radius) {
-                PlayerPaveletData current = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(client.player);
-                com.pavelet.client.interaction.ClientInteractionHandler.setPlayerData(client.player, current.withRadius(radius));
-                com.pavelet.client.session.BlueprintProgressTracker.reset();
-                com.pavelet.client.interaction.ClientInteractionHandler.resetPendingBuildConfirm();
-                com.pavelet.client.hud.PaveletHudOverlay.showRadiusChanged(client.player, radius);
+                PlayerPaveletData current = ClientInteractionHandler.getPlayerData(client.player);
+                ClientInteractionHandler.setPlayerData(client.player, current.withRadius(radius));
+                BlueprintProgressTracker.reset();
+                ClientInteractionHandler.resetPendingBuildConfirm();
+                PaveletHudOverlay.showRadiusChanged(client.player, radius);
 
                 if (ClientPlayNetworking.canSend(AdjustRadiusPayload.TYPE)) {
                     ClientPlayNetworking.send(new AdjustRadiusPayload(radius));
@@ -178,7 +180,7 @@ public final class ScrollInputHandler {
             return false;
         }
 
-        PlayerPaveletData data = com.pavelet.client.interaction.ClientInteractionHandler.getPlayerData(player);
-        return com.pavelet.client.interaction.ClientInteractionHandler.isPaveletActive(mainHand, data);
+        PlayerPaveletData data = ClientInteractionHandler.getPlayerData(player);
+        return ClientInteractionHandler.isPaveletActive(mainHand, data);
     }
 }

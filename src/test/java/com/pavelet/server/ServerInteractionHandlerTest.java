@@ -59,13 +59,10 @@ class ServerInteractionHandlerTest {
     @Test
     @DisplayName("PathPlanResult.success has null validationResult")
     void testPathPlanResultSuccessHasNullValidationResult() {
-        PathBuildTask task = new PathBuildTask(
-                UUID.randomUUID(),
-                List.of(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0)),
-                Map.of(),
-                Map.of(),
-                false
-        );
+        PathBuildTask task = PathBuildTask.builder(UUID.randomUUID())
+                .positions(List.of(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0)))
+                .creative(false)
+                .build();
 
         PathPlanResult plan = PathPlanResult.success(task);
 
@@ -78,13 +75,10 @@ class ServerInteractionHandlerTest {
     @Test
     @DisplayName("Mid-transaction deduction failure safety check does not throw NPE when validationResult is null")
     void testMidTransactionDeductionFailureSafety() {
-        PathBuildTask task = new PathBuildTask(
-                UUID.randomUUID(),
-                List.of(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0)),
-                Map.of(),
-                Map.of(),
-                false
-        );
+        PathBuildTask task = PathBuildTask.builder(UUID.randomUUID())
+                .positions(List.of(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0)))
+                .creative(false)
+                .build();
         PathPlanResult plan = PathPlanResult.success(task);
 
         // Verify null check branch safety:

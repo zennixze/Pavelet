@@ -6,7 +6,6 @@ import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.generator.PathBuildQueue;
 import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.data.attachment.PlayerPaveletData;
-import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.network.s2c.BuildProgressPayload;
 import com.pavelet.network.s2c.SyncPresetsPayload;
@@ -16,19 +15,21 @@ import com.pavelet.server.interaction.ServerInteractionHandler;
 import com.pavelet.server.permission.PaveletPermissions;
 import com.pavelet.server.session.ServerCustomPresetManager;
 import com.pavelet.server.session.ServerWaypointSession;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -36,7 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Command execution handlers for Pavelet brigadier commands.
+ * Command execution handlers for Pavelet Brigadier commands.
  */
 final class PaveletCommandHandlers {
 
@@ -45,7 +46,10 @@ final class PaveletCommandHandlers {
     private static int setEnabled(CommandContext<CommandSourceStack> context, ServerPlayer player, boolean enabled) {
         if (!requireModifiableGamemode(context, player)) return 0;
         setPlayerData(player, getPlayerData(player).withEnabled(enabled));
-        sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] " + (enabled ? "§aEnabled" : "§cDisabled")), true);
+        Component msg = enabled
+                ? PaveletMessages.success("pavelet.hud.toggle_on", "Enabled")
+                : PaveletMessages.prefixed("pavelet.hud.toggle_off", "Disabled", ChatFormatting.RED);
+        sendPlayerFeedback(context, player, msg, true);
         if (enabled) {
             ServerInteractionHandler.sendVanillaClientHintIfNeeded(player);
         }
@@ -54,7 +58,8 @@ final class PaveletCommandHandlers {
 
     static int executeToggle(CommandContext<CommandSourceStack> context) {
         if (!PaveletPermissions.check(context.getSource(), PaveletPermissions.PAVELET_USE, 0)) {
-            context.getSource().sendFailure(Component.literal("§c[Pavelet] You do not have permission to use Pavelet."));
+            context.getSource().sendFailure(PaveletMessages.error(
+                    "pavelet.cmd.no_permission_use", "You do not have permission to use Pavelet."));
             return 0;
         }
         ServerPlayer player = getPlayerOrFail(context);
@@ -76,7 +81,8 @@ final class PaveletCommandHandlers {
         if (player == null || !requireModifiableGamemode(context, player)) return 0;
         Identifier presetId = IdentifierArgument.getId(context, "preset");
         if (!PathPresetManager.hasPreset(presetId)) {
-            context.getSource().sendFailure(Component.literal("§cUnknown preset ID: " + presetId));
+            context.getSource().sendFailure(PaveletMessages.body(
+                    "pavelet.cmd.unknown_preset", "Unknown preset ID: %s", ChatFormatting.RED, presetId.toString()));
             return 0;
         }
         ServerCustomPresetManager.clearPersonalPreset(player.getUUID());
@@ -85,7 +91,10 @@ final class PaveletCommandHandlers {
         if (!session.isEmpty()) {
             ServerInteractionHandler.broadcastCoopWaypoints(player, session, false);
         }
-        sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] Active preset set to: §e" + presetId), true);
+        Component msg = PaveletMessages.prefixed(
+                "pavelet.cmd.preset_set", "Active preset set to: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(presetId.toString(), ChatFormatting.YELLOW));
+        sendPlayerFeedback(context, player, msg, true);
         return 1;
     }
 
@@ -98,14 +107,20 @@ final class PaveletCommandHandlers {
         if (!session.isEmpty()) {
             ServerInteractionHandler.broadcastCoopWaypoints(player, session, false);
         }
-        sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] Path radius set to: §e" + radius), true);
+        Component msg = PaveletMessages.prefixed(
+                "pavelet.cmd.radius_set", "Path radius set to: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(String.valueOf(radius), ChatFormatting.YELLOW));
+        sendPlayerFeedback(context, player, msg, true);
         return 1;
     }
 
     static int executeToolStatus(CommandContext<CommandSourceStack> context) {
         ServerPlayer player = getPlayerOrFail(context);
         if (player == null) return 0;
-        context.getSource().sendSuccess(() -> Component.literal("§7[§6Pavelet§7] Currently bound tool: §e" + getPlayerData(player).boundTool()), false);
+        Component msg = PaveletMessages.prefixed(
+                "pavelet.cmd.bound_tool_status", "Currently bound tool: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(getPlayerData(player).boundTool().toString(), ChatFormatting.YELLOW));
+        context.getSource().sendSuccess(() -> msg, false);
         return 1;
     }
 
@@ -114,12 +129,18 @@ final class PaveletCommandHandlers {
         if (player == null || !requireModifiableGamemode(context, player)) return 0;
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty()) {
-            context.getSource().sendFailure(Component.literal("§cCannot bind empty hand. Hold an item in your main hand."));
+            context.getSource().sendFailure(PaveletMessages.body(
+                    "pavelet.cmd.bind_empty_hand",
+                    "Cannot bind empty hand. Hold an item in your main hand.",
+                    ChatFormatting.RED));
             return 0;
         }
         Identifier itemId = BuiltInRegistries.ITEM.getKey(held.getItem());
         setPlayerData(player, getPlayerData(player).withBoundTool(itemId));
-        sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] Bound tool set to: §e" + itemId), true);
+        Component msg = PaveletMessages.prefixed(
+                "pavelet.cmd.bound_tool_set", "Bound tool set to: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(itemId.toString(), ChatFormatting.YELLOW));
+        sendPlayerFeedback(context, player, msg, true);
         return 1;
     }
 
@@ -128,7 +149,10 @@ final class PaveletCommandHandlers {
         if (player == null || !requireModifiableGamemode(context, player)) return 0;
         Identifier defaultTool = PlayerPaveletData.getDefaultBoundTool();
         setPlayerData(player, getPlayerData(player).withBoundTool(defaultTool));
-        sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] Bound tool reset to default: §e" + defaultTool), true);
+        Component msg = PaveletMessages.prefixed(
+                "pavelet.cmd.bound_tool_reset", "Bound tool reset to default: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(defaultTool.toString(), ChatFormatting.YELLOW));
+        sendPlayerFeedback(context, player, msg, true);
         return 1;
     }
 
@@ -137,18 +161,23 @@ final class PaveletCommandHandlers {
         if (player == null || !requireModifiableGamemode(context, player)) return 0;
         Identifier itemId = IdentifierArgument.getId(context, "item");
         if (!BuiltInRegistries.ITEM.containsKey(itemId) || BuiltInRegistries.ITEM.getValue(itemId) == Items.AIR) {
-            context.getSource().sendFailure(Component.literal("§cUnknown or invalid item ID: " + itemId));
+            context.getSource().sendFailure(PaveletMessages.body(
+                    "pavelet.cmd.unknown_item", "Unknown or invalid item ID: %s", ChatFormatting.RED, itemId.toString()));
             return 0;
         }
         setPlayerData(player, getPlayerData(player).withBoundTool(itemId));
-        sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] Bound tool set to: §e" + itemId), true);
+        Component msg = PaveletMessages.prefixed(
+                "pavelet.cmd.bound_tool_set", "Bound tool set to: %s", ChatFormatting.GRAY,
+                PaveletMessages.styled(itemId.toString(), ChatFormatting.YELLOW));
+        sendPlayerFeedback(context, player, msg, true);
         return 1;
     }
 
     static int executeServerDefaultTool(CommandContext<CommandSourceStack> context) {
         Identifier itemId = IdentifierArgument.getId(context, "item");
         if (!BuiltInRegistries.ITEM.containsKey(itemId) || BuiltInRegistries.ITEM.getValue(itemId) == Items.AIR) {
-            context.getSource().sendFailure(Component.literal("§cUnknown or invalid item ID: " + itemId));
+            context.getSource().sendFailure(PaveletMessages.body(
+                    "pavelet.cmd.unknown_item", "Unknown or invalid item ID: %s", ChatFormatting.RED, itemId.toString()));
             return 0;
         }
         PaveletConfig.getInstance().defaultTool = itemId.toString();
@@ -164,7 +193,11 @@ final class PaveletCommandHandlers {
             }
         }
 
-        context.getSource().sendSuccess(() -> Component.literal("§7[§6Pavelet§7] §aServer default bound tool updated to: §e" + itemId), true);
+        Component msg = PaveletMessages.success(
+                "pavelet.cmd.server_default_tool_updated",
+                "Server default bound tool updated to: %s",
+                PaveletMessages.styled(itemId.toString(), ChatFormatting.YELLOW));
+        context.getSource().sendSuccess(() -> msg, true);
         return 1;
     }
 
@@ -172,7 +205,9 @@ final class PaveletCommandHandlers {
         ServerPlayer player = getPlayerOrFail(context);
         if (player == null) return 0;
         if (!ServerInteractionHandler.canPlayerModifyWorld(player)) {
-            context.getSource().sendFailure(Component.literal("§c[Pavelet] Waypoint actions are not available in Spectator or Adventure mode!"));
+            context.getSource().sendFailure(PaveletMessages.error(
+                    "pavelet.cmd.waypoints_disabled_gamemode",
+                    "Waypoint actions are not available in Spectator or Adventure mode!"));
             return 0;
         }
         ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
@@ -180,24 +215,30 @@ final class PaveletCommandHandlers {
         ServerInteractionHandler.syncWaypoints(player, session);
         if (undone.isPresent()) {
             ServerInteractionHandler.broadcastCoopWaypoints(player, session, session.isEmpty());
-            if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            if (player.level() instanceof ServerLevel serverLevel) {
                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        net.minecraft.sounds.SoundEvents.DISPENSER_DISPENSE,
-                        net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.5f);
+                        SoundEvents.DISPENSER_DISPENSE, SoundSource.PLAYERS, 0.7f, 1.5f);
             }
-            sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] Undid waypoint at " + undone.get().toShortString() + " (" + session.size() + " remaining)."), true);
+            Component msg = PaveletMessages.prefixed(
+                    "pavelet.hud.waypoint_undo",
+                    "Undid waypoint at %s (%s remaining)",
+                    ChatFormatting.GRAY,
+                    undone.get().toShortString(), session.size());
+            sendPlayerFeedback(context, player, msg, true);
             return 1;
-        } else {
-            context.getSource().sendFailure(Component.literal("§cNo active waypoints to undo."));
-            return 0;
         }
+        context.getSource().sendFailure(PaveletMessages.body(
+                "pavelet.cmd.no_waypoints_undo", "No active waypoints to undo.", ChatFormatting.RED));
+        return 0;
     }
 
     static int executeRedoWaypoint(CommandContext<CommandSourceStack> context) {
         ServerPlayer player = getPlayerOrFail(context);
         if (player == null) return 0;
         if (!ServerInteractionHandler.canPlayerModifyWorld(player)) {
-            context.getSource().sendFailure(Component.literal("§c[Pavelet] Waypoint actions are not available in Spectator or Adventure mode!"));
+            context.getSource().sendFailure(PaveletMessages.error(
+                    "pavelet.cmd.waypoints_disabled_gamemode",
+                    "Waypoint actions are not available in Spectator or Adventure mode!"));
             return 0;
         }
         ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
@@ -205,55 +246,71 @@ final class PaveletCommandHandlers {
         ServerInteractionHandler.syncWaypoints(player, session);
         if (redone.isPresent()) {
             ServerInteractionHandler.broadcastCoopWaypoints(player, session, false);
-            if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            if (player.level() instanceof ServerLevel serverLevel) {
                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
-                        net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.2f);
+                        SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7f, 1.2f);
             }
-            sendPlayerFeedback(context, player, Component.literal("§7[§6Pavelet§7] Redid waypoint at " + redone.get().toShortString() + " (" + session.size() + " total)."), true);
+            Component msg = PaveletMessages.prefixed(
+                    "pavelet.cmd.waypoint_redo",
+                    "Redid waypoint at %s (%s total).",
+                    ChatFormatting.GRAY,
+                    redone.get().toShortString(), session.size());
+            sendPlayerFeedback(context, player, msg, true);
             return 1;
-        } else {
-            context.getSource().sendFailure(Component.literal("§cNo waypoints to redo."));
-            return 0;
         }
+        context.getSource().sendFailure(PaveletMessages.body(
+                "pavelet.cmd.no_waypoints_redo", "No waypoints to redo.", ChatFormatting.RED));
+        return 0;
     }
 
     static int executeUndoPath(CommandContext<CommandSourceStack> context) {
         ServerPlayer player = getPlayerOrFail(context);
         if (player == null) return 0;
         if (!CreativePathHistoryManager.isCreativePlayer(player)) {
-            context.getSource().sendFailure(Component.literal("§c[Pavelet] Path undo is only available in Creative mode!"));
+            context.getSource().sendFailure(PaveletMessages.error(
+                    "pavelet.cmd.undo_creative_only",
+                    "Path undo is only available in Creative mode!"));
             return 0;
         }
         CreativePathHistoryManager.UndoRedoResult result = CreativePathHistoryManager.getInstance().undoWithResult(player);
         if (result.isSuccess()) {
-            sendPlayerFeedback(context, player, Component.literal("§a[Pavelet] Undid path (" + result.blocksRestored() + " blocks restored)."), true);
+            Component msg = PaveletMessages.success(
+                    "pavelet.cmd.undo_path_success",
+                    "Undid path (%s blocks restored).", result.blocksRestored());
+            sendPlayerFeedback(context, player, msg, true);
             return 1;
-        } else {
-            String msg = result.message() != null ? result.message() : "§c[Pavelet] Nothing left to undo!";
-            player.sendSystemMessage(Component.literal(msg), true);
-            context.getSource().sendFailure(Component.literal(msg));
-            return 0;
         }
+        Component msg = result.message() != null
+                ? result.message()
+                : PaveletMessages.error("pavelet.cmd.undo_empty", "Nothing left to undo!");
+        player.sendSystemMessage(msg, true);
+        context.getSource().sendFailure(msg);
+        return 0;
     }
 
     static int executeRedoPath(CommandContext<CommandSourceStack> context) {
         ServerPlayer player = getPlayerOrFail(context);
         if (player == null) return 0;
         if (!CreativePathHistoryManager.isCreativePlayer(player)) {
-            context.getSource().sendFailure(Component.literal("§c[Pavelet] Path redo is only available in Creative mode!"));
+            context.getSource().sendFailure(PaveletMessages.error(
+                    "pavelet.cmd.redo_creative_only",
+                    "Path redo is only available in Creative mode!"));
             return 0;
         }
         CreativePathHistoryManager.UndoRedoResult result = CreativePathHistoryManager.getInstance().redoWithResult(player);
         if (result.isSuccess()) {
-            sendPlayerFeedback(context, player, Component.literal("§a[Pavelet] Redid path (" + result.blocksRestored() + " blocks restored)."), true);
+            Component msg = PaveletMessages.success(
+                    "pavelet.cmd.redo_path_success",
+                    "Redid path (%s blocks restored).", result.blocksRestored());
+            sendPlayerFeedback(context, player, msg, true);
             return 1;
-        } else {
-            String msg = result.message() != null ? result.message() : "§c[Pavelet] Nothing left to redo!";
-            player.sendSystemMessage(Component.literal(msg), true);
-            context.getSource().sendFailure(Component.literal(msg));
-            return 0;
         }
+        Component msg = result.message() != null
+                ? result.message()
+                : PaveletMessages.error("pavelet.cmd.redo_empty", "Nothing left to redo!");
+        player.sendSystemMessage(msg, true);
+        context.getSource().sendFailure(msg);
+        return 0;
     }
 
     static int executeCancel(CommandContext<CommandSourceStack> context) {
@@ -265,19 +322,21 @@ final class PaveletCommandHandlers {
                 .orElse(false);
         boolean cancelled = PathBuildQueue.getInstance().cancelAndRefundTask(player);
         if (cancelled) {
-            String msg = hadUpfrontDeductions
-                    ? "§7[§6Pavelet§7] §ePath construction cancelled. Remaining materials refunded."
-                    : "§7[§6Pavelet§7] §ePath construction cancelled.";
-            sendPlayerFeedback(context, player, Component.literal(msg), true);
+            Component msg = hadUpfrontDeductions
+                    ? PaveletMessages.warn("pavelet.cmd.cancelled_refund",
+                            "Path construction cancelled. Remaining materials refunded.")
+                    : PaveletMessages.warn("pavelet.cmd.cancelled",
+                            "Path construction cancelled.");
+            sendPlayerFeedback(context, player, msg, true);
             ServerInteractionHandler.clearActiveBuildVisual(player);
             if (ServerPlayNetworking.canSend(player, BuildProgressPayload.TYPE)) {
                 ServerPlayNetworking.send(player, new BuildProgressPayload(0, 0, false, true));
             }
             return 1;
-        } else {
-            context.getSource().sendFailure(Component.literal("§c[Pavelet] No active path construction to cancel."));
-            return 0;
         }
+        context.getSource().sendFailure(PaveletMessages.error(
+                "pavelet.cmd.no_active_build", "No active path construction to cancel."));
+        return 0;
     }
 
     static int executeConfirm(CommandContext<CommandSourceStack> context) {
@@ -289,9 +348,9 @@ final class PaveletCommandHandlers {
                 ServerCustomPresetManager.resolvePreset(player, data.activePreset());
         if (resolved.missingOrDisallowed() || resolved.preset() == null) {
             setPlayerData(player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
-            context.getSource().sendFailure(Component.translatableWithFallback(
+            context.getSource().sendFailure(PaveletMessages.error(
                     "pavelet.hud.personal_preset_unavailable",
-                    "§c[Pavelet] Active personal preset is unavailable or disabled on this server. Reverted to default preset."));
+                    "Active personal preset is unavailable or disabled on this server. Reverted to default preset."));
             return 0;
         }
         return ServerInteractionHandler.handlePathConfirmWithResult(
@@ -306,7 +365,9 @@ final class PaveletCommandHandlers {
         session.clearWaypoints();
         ServerInteractionHandler.syncWaypoints(player, session);
         ServerInteractionHandler.broadcastCoopWaypoints(player, session, true);
-        context.getSource().sendSuccess(() -> Component.literal("§7[§6Pavelet§7] Cleared " + count + " active waypoint(s)."), false);
+        Component msg = PaveletMessages.prefixed(
+                "pavelet.cmd.cleared_waypoints", "Cleared %s active waypoint(s).", ChatFormatting.GRAY, count);
+        context.getSource().sendSuccess(() -> msg, false);
         return 1;
     }
 
@@ -315,9 +376,25 @@ final class PaveletCommandHandlers {
         if (player == null) return 0;
         PlayerPaveletData d = getPlayerData(player);
         ServerWaypointSession s = ServerWaypointSession.getSession(player.getUUID());
-        String msg = String.format("§6=== Pavelet Status ===\n§7Enabled: %s\n§7Active Preset: §e%s\n§7Path Radius: §e%d\n§7Bound Tool: §e%s\n§7Active Waypoints: §e%d",
-                d.enabled() ? "§aON" : "§cOFF", d.activePreset(), d.radiusOverride(), d.boundTool(), s.size());
-        context.getSource().sendSuccess(() -> Component.literal(msg), false);
+        Component stateLabel = d.enabled()
+                ? Component.translatableWithFallback("pavelet.status.on", "ON").withStyle(ChatFormatting.GREEN)
+                : Component.translatableWithFallback("pavelet.status.off", "OFF").withStyle(ChatFormatting.RED);
+        MutableComponent msg = PaveletMessages.body("pavelet.cmd.status_header", "=== Pavelet Status ===", ChatFormatting.GOLD)
+                .append("\n")
+                .append(PaveletMessages.body("pavelet.cmd.status_enabled", "Enabled: %s", ChatFormatting.GRAY, stateLabel))
+                .append("\n")
+                .append(PaveletMessages.body("pavelet.cmd.status_preset", "Active Preset: %s", ChatFormatting.GRAY,
+                        PaveletMessages.styled(d.activePreset().toString(), ChatFormatting.YELLOW)))
+                .append("\n")
+                .append(PaveletMessages.body("pavelet.cmd.status_radius", "Path Radius: %s", ChatFormatting.GRAY,
+                        PaveletMessages.styled(String.valueOf(d.radiusOverride()), ChatFormatting.YELLOW)))
+                .append("\n")
+                .append(PaveletMessages.body("pavelet.cmd.status_tool", "Bound Tool: %s", ChatFormatting.GRAY,
+                        PaveletMessages.styled(d.boundTool().toString(), ChatFormatting.YELLOW)))
+                .append("\n")
+                .append(PaveletMessages.body("pavelet.cmd.status_waypoints", "Active Waypoints: %s", ChatFormatting.GRAY,
+                        PaveletMessages.styled(String.valueOf(s.size()), ChatFormatting.YELLOW)));
+        context.getSource().sendSuccess(() -> msg, false);
         return 1;
     }
 
@@ -331,49 +408,21 @@ final class PaveletCommandHandlers {
     }
 
     static Component buildServerHelpMessage(boolean hasPaveletClient) {
-        MutableComponent root = Component.translatableWithFallback(
-                "pavelet.help.header",
-                "§6=== Pavelet Quick Guide ===\n");
-        root.append(Component.translatableWithFallback(
-                "pavelet.help.controls",
-                "§eControls: §fShift+LMB §7Toggle | §fRMB §7Add Point | §fShift+RMB §7Build/Lock | §fShift+RMB (Air) §7Undo\n"));
-        root.append(Component.translatableWithFallback(
-                "pavelet.help.scroll",
-                "§eQuick Adjust: §fShift+Scroll §7Preset | §fR+Scroll §7Width (1-5) | §f[%s] §7Open Menu\n",
-                "K"));
-        root.append(Component.translatableWithFallback(
-                "pavelet.help.commands",
-                "§eCommands: §f/pvl toggle|preset|radius|tool|confirm|cancel|undo|redo|clear|status|menu\n"));
-        if (hasPaveletClient) {
-            Component openMenuBtn = Component.translatableWithFallback("pavelet.help.open_menu_btn", "§b[⚙ Open Menu]")
-                    .withStyle(Style.EMPTY
-                            .withClickEvent(new ClickEvent.RunCommand("/pvl menu"))
-                            .withHoverEvent(new HoverEvent.ShowText(
-                                    Component.translatableWithFallback(
-                                            "pavelet.help.open_menu_hover",
-                                            "§7Click to open Pavelet Configuration & Presets"))));
-            root.append(Component.literal("  ")).append(openMenuBtn);
-        } else {
-            root.append(Component.translatableWithFallback(
-                    "pavelet.help.vanilla_client_note",
-                    "§7Tip: Install the Pavelet client mod for live 3D previews, scroll controls, and the in-game menu."));
-        }
-        return root;
+        return PaveletMessages.buildHelpMessage("K", false, hasPaveletClient);
     }
 
     static int executeMenu(CommandContext<CommandSourceStack> context) {
-        // Modded clients intercept /pvl menu locally before sending a packet; reaching the server means
-        // the caller is either a vanilla client without Pavelet installed or the server console.
-        context.getSource().sendSuccess(() -> Component.translatableWithFallback(
+        // Modded clients intercept /pvl menu locally; reaching the server means a vanilla client or console.
+        context.getSource().sendSuccess(() -> PaveletMessages.warn(
                 "pavelet.help.menu_requires_client",
-                "§e[Pavelet] The in-game configuration menu requires the Pavelet client mod. Use /pvl help for server commands."), false);
+                "The in-game configuration menu requires the Pavelet client mod. Use /pvl help for server commands."), false);
         return 1;
     }
 
     static int executeReload(CommandContext<CommandSourceStack> context) {
         PaveletConfig.load();
         MinecraftServer server = context.getSource().getServer();
-        // Reload through server ResourceManager when available so datapack presets are preserved!
+        // Reload through server ResourceManager when available so datapack presets are preserved
         PathPresetManager.reloadFromResourceManager(server != null ? server.getResourceManager() : null);
 
         if (server != null) {
@@ -399,9 +448,9 @@ final class PaveletCommandHandlers {
                         && !ServerCustomPresetManager.hasMatchingPersonalPreset(p.getUUID(), data.activePreset())) {
                     setPlayerData(p, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
                     if (revokedPersonal) {
-                        p.sendSystemMessage(Component.translatableWithFallback(
+                        p.sendSystemMessage(PaveletMessages.error(
                                 "pavelet.hud.personal_preset_disabled",
-                                "§c[Pavelet] Custom personal presets are disabled on this server."), true);
+                                "Custom personal presets are disabled on this server."), true);
                     }
                     ServerWaypointSession session = ServerWaypointSession.getSession(p.getUUID());
                     if (!session.isEmpty()) {
@@ -411,13 +460,18 @@ final class PaveletCommandHandlers {
             }
         }
 
-        context.getSource().sendSuccess(() -> Component.literal("§7[§6Pavelet§7] §aConfiguration and presets reloaded successfully (active waypoint sessions & datapacks preserved)."), true);
+        Component msg = PaveletMessages.success(
+                "pavelet.cmd.reloaded",
+                "Configuration and presets reloaded successfully (active waypoint sessions & datapacks preserved).");
+        context.getSource().sendSuccess(() -> msg, true);
         return 1;
     }
 
     private static boolean requireModifiableGamemode(CommandContext<CommandSourceStack> context, ServerPlayer player) {
         if (!ServerInteractionHandler.canPlayerModifyWorld(player)) {
-            context.getSource().sendFailure(Component.literal("§c[Pavelet] This command is disabled in Spectator or Adventure mode!"));
+            context.getSource().sendFailure(PaveletMessages.error(
+                    "pavelet.cmd.disabled_gamemode",
+                    "This command is disabled in Spectator or Adventure mode!"));
             return false;
         }
         return true;
@@ -426,7 +480,10 @@ final class PaveletCommandHandlers {
     private static ServerPlayer getPlayerOrFail(CommandContext<CommandSourceStack> context) {
         ServerPlayer player = context.getSource().getPlayer();
         if (player == null) {
-            context.getSource().sendFailure(Component.literal("§cThis command can only be executed by a player."));
+            context.getSource().sendFailure(PaveletMessages.body(
+                    "pavelet.cmd.player_only",
+                    "This command can only be executed by a player.",
+                    ChatFormatting.RED));
         }
         return player;
     }

@@ -27,7 +27,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -89,13 +88,10 @@ class ServerConfirmCommandTest {
     @DisplayName("PathBuildQueue reports active task accurately during lifecycle")
     void testActiveTaskLifecycle() {
         UUID playerId = UUID.randomUUID();
-        PathBuildTask task = new PathBuildTask(
-                playerId,
-                List.of(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0)),
-                Map.of(),
-                Map.of(),
-                true
-        );
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0)))
+                .creative(true)
+                .build();
 
         assertFalse(PathBuildQueue.getInstance().hasActiveTask(playerId));
         PathBuildQueue.getInstance().queueTask(task);

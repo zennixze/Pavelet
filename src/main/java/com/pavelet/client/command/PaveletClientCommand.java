@@ -14,12 +14,14 @@ import com.pavelet.client.session.ClientWaypointSession;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
@@ -41,7 +43,7 @@ import java.util.function.BooleanSupplier;
  * - Intercepts /pvl menu and /pavelet menu locally via {@link ClientSendMessageEvents#ALLOW_COMMAND}
  *   (and unattended click-event intercept) so the GUI opens in Singleplayer, Pavelet Servers, and Vanilla Servers.
  * - Registers the full zero-packet Blueprint Mode fallback command tree on /pavelet and /pvl gated at the root
- *   by {@code !PaveletServerState.isServerAuthoritative()} so Pavelet server commands NEVER get shadowed by Brigadier
+ *   by {@code !PaveletServerState.isServerAuthoritative()} so Pavelet server commands never get shadowed by Brigadier
  *   unknown-argument errors.
  */
 @Environment(EnvType.CLIENT)
@@ -155,39 +157,15 @@ public final class PaveletClientCommand {
     }
 
     public static Component buildHelpMessage(String menuKeyLabel, boolean isBlueprintMode) {
-        String keyHint = (menuKeyLabel != null && !menuKeyLabel.isBlank()) ? menuKeyLabel : "/pvl menu";
-        MutableComponent root = Component.translatableWithFallback(
-                "pavelet.help.header",
-                "§6=== Pavelet Quick Guide ===\n");
-        root.append(Component.translatableWithFallback(
-                "pavelet.help.controls",
-                "§eControls: §fShift+LMB §7Toggle | §fRMB §7Add Point | §fShift+RMB §7Build/Lock | §fShift+RMB (Air) §7Undo\n"));
-        root.append(Component.translatableWithFallback(
-                "pavelet.help.scroll",
-                "§eQuick Adjust: §fShift+Scroll §7Preset | §fR+Scroll §7Width (1-5) | §f[%s] §7Open Menu\n",
-                keyHint));
-        if (isBlueprintMode) {
-            root.append(Component.translatableWithFallback(
-                    "pavelet.help.commands_blueprint",
-                    "§eBlueprint Commands: §f/pvl toggle|preset|radius|tool|undo|redo|clear|status|menu\n"));
-        } else {
-            root.append(Component.translatableWithFallback(
-                    "pavelet.help.commands",
-                    "§eCommands: §f/pvl toggle|preset|radius|tool|confirm|cancel|undo|redo|clear|status|menu\n"));
-        }
-        Component openMenuBtn = Component.translatableWithFallback("pavelet.help.open_menu_btn", "§b[⚙ Open Menu]")
-                .withStyle(Style.EMPTY
-                        .withClickEvent(new ClickEvent.RunCommand("/pvl menu"))
-                        .withHoverEvent(new HoverEvent.ShowText(
-                                Component.translatableWithFallback("pavelet.help.open_menu_hover", "§7Click to open Pavelet Configuration & Presets"))));
-        root.append(Component.literal("  ")).append(openMenuBtn);
-        return root;
+        return PaveletMessages.buildHelpMessage(menuKeyLabel, isBlueprintMode, true);
     }
 
     private static boolean requireLocalUsable(FabricClientCommandSource source) {
         var player = source.getPlayer();
         if (player == null || !ClientInteractionHandler.canUseClientInteraction(player)) {
-            source.sendError(Component.literal("§c[Pavelet Blueprint] This command is disabled in Spectator mode."));
+            source.sendError(PaveletMessages.blueprintError(
+                    "pavelet.blueprint.disabled_spectator",
+                    "This command is disabled in Spectator mode."));
             return false;
         }
         return true;
@@ -203,7 +181,9 @@ public final class PaveletClientCommand {
         ClientInteractionHandler.setPlayerData(player, current.withEnabled(next));
         ClientInteractionHandler.resetPendingBuildConfirm();
         PaveletHudOverlay.showModeToggle(player, next);
-        source.sendFeedback(Component.literal("§7[§6Pavelet Blueprint§7] " + (next ? "§aEnabled" : "§cDisabled")));
+        source.sendFeedback(next
+                ? PaveletMessages.blueprint("pavelet.hud.toggle_on", "Enabled", ChatFormatting.GREEN)
+                : PaveletMessages.blueprint("pavelet.hud.toggle_off", "Disabled", ChatFormatting.RED));
         return 1;
     }
 
@@ -221,7 +201,11 @@ public final class PaveletClientCommand {
         if (cleared > 0) {
             PaveletHudOverlay.showActionBar(player, PaveletHudOverlay.getWaypointClearedMessage(cleared));
         }
-        source.sendFeedback(Component.literal("§7[§6Pavelet Blueprint§7] Cleared §e" + cleared + "§7 waypoint(s)."));
+        source.sendFeedback(PaveletMessages.blueprint(
+                "pavelet.blueprint.cleared_waypoints",
+                "Cleared %s waypoint(s).",
+                ChatFormatting.GRAY,
+                PaveletMessages.styled(String.valueOf(cleared), ChatFormatting.YELLOW)));
         return 1;
     }
 
@@ -231,14 +215,18 @@ public final class PaveletClientCommand {
         }
         var player = source.getPlayer();
         if (PaveletServerState.isStencilLocked()) {
-            source.sendError(Component.literal("§e[Pavelet Blueprint] Stencil is locked. Shift+RMB to unlock first."));
+            source.sendError(PaveletMessages.blueprintWarn(
+                    "pavelet.blueprint.stencil_locked_unlock_first",
+                    "Stencil is locked. Shift+RMB to unlock first."));
             return 0;
         }
         ClientWaypointSession session = ClientWaypointSession.getInstance();
         var undone = session.undoWaypoint();
         ClientInteractionHandler.resetPendingBuildConfirm();
         if (undone.isEmpty()) {
-            source.sendError(Component.literal("§e[Pavelet Blueprint] No waypoints to undo."));
+            source.sendError(PaveletMessages.blueprintWarn(
+                    "pavelet.blueprint.no_waypoints_undo",
+                    "No waypoints to undo."));
             return 0;
         }
         PaveletHudOverlay.showWaypointUndo(player, undone.get(), session.size());
@@ -251,14 +239,18 @@ public final class PaveletClientCommand {
         }
         var player = source.getPlayer();
         if (PaveletServerState.isStencilLocked()) {
-            source.sendError(Component.literal("§e[Pavelet Blueprint] Stencil is locked. Shift+RMB to unlock first."));
+            source.sendError(PaveletMessages.blueprintWarn(
+                    "pavelet.blueprint.stencil_locked_unlock_first",
+                    "Stencil is locked. Shift+RMB to unlock first."));
             return 0;
         }
         ClientWaypointSession session = ClientWaypointSession.getInstance();
         var redone = session.redoWaypoint();
         ClientInteractionHandler.resetPendingBuildConfirm();
         if (redone.isEmpty()) {
-            source.sendError(Component.literal("§e[Pavelet Blueprint] No undone waypoints to redo."));
+            source.sendError(PaveletMessages.blueprintWarn(
+                    "pavelet.blueprint.no_waypoints_redo",
+                    "No undone waypoints to redo."));
             return 0;
         }
         PaveletHudOverlay.showWaypointAdded(player, redone.get(), session.size());
@@ -270,7 +262,9 @@ public final class PaveletClientCommand {
             return 0;
         }
         if (!PathPresetManager.hasClientPreset(presetId)) {
-            source.sendError(Component.literal("§c[Pavelet Blueprint] Unknown preset: " + presetId));
+            source.sendError(PaveletMessages.blueprintError(
+                    "pavelet.blueprint.unknown_preset",
+                    "Unknown preset: %s", String.valueOf(presetId)));
             return 0;
         }
         Minecraft mc = source.getClient();
@@ -279,7 +273,11 @@ public final class PaveletClientCommand {
         ClientPresetSyncHelper.selectAndSyncPreset(mc, presetId);
         ClientInteractionHandler.resetPendingBuildConfirm();
         PaveletHudOverlay.showPresetSelected(source.getPlayer(), presetId, name);
-        source.sendFeedback(Component.literal("§7[§6Pavelet Blueprint§7] Preset set to §e" + name));
+        source.sendFeedback(PaveletMessages.blueprint(
+                "pavelet.blueprint.preset_set",
+                "Preset set to %s",
+                ChatFormatting.GRAY,
+                PaveletMessages.styled(name, ChatFormatting.YELLOW)));
         return 1;
     }
 
@@ -294,13 +292,21 @@ public final class PaveletClientCommand {
         BlueprintProgressTracker.reset();
         ClientInteractionHandler.resetPendingBuildConfirm();
         PaveletHudOverlay.showRadiusChanged(player, clamped);
-        source.sendFeedback(Component.literal("§7[§6Pavelet Blueprint§7] Radius set to §e" + clamped));
+        source.sendFeedback(PaveletMessages.blueprint(
+                "pavelet.blueprint.radius_set",
+                "Radius set to %s",
+                ChatFormatting.GRAY,
+                PaveletMessages.styled(String.valueOf(clamped), ChatFormatting.YELLOW)));
         return 1;
     }
 
     private static int executeLocalToolStatus(FabricClientCommandSource source) {
         PlayerPaveletData data = ClientInteractionHandler.getPlayerData(source.getPlayer());
-        source.sendFeedback(Component.literal("§7[§6Pavelet Blueprint§7] Bound tool: §e" + data.boundTool()));
+        source.sendFeedback(PaveletMessages.blueprint(
+                "pavelet.blueprint.bound_tool_status",
+                "Bound tool: %s",
+                ChatFormatting.GRAY,
+                PaveletMessages.styled(data.boundTool().toString(), ChatFormatting.YELLOW)));
         return 1;
     }
 
@@ -327,7 +333,9 @@ public final class PaveletClientCommand {
         }
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty()) {
-            source.sendError(Component.literal("§c[Pavelet Blueprint] Hold an item in your main hand first."));
+            source.sendError(PaveletMessages.blueprintError(
+                    "pavelet.blueprint.hold_item_first",
+                    "Hold an item in your main hand first."));
             return 0;
         }
         Identifier itemId = BuiltInRegistries.ITEM.getKey(held.getItem());
@@ -341,7 +349,9 @@ public final class PaveletClientCommand {
     private static int executeLocalToolItem(FabricClientCommandSource source, Identifier itemId) {
         if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)
                 || BuiltInRegistries.ITEM.getValue(itemId) == Items.AIR) {
-            source.sendError(Component.literal("§c[Pavelet Blueprint] Unknown or invalid item: " + itemId));
+            source.sendError(PaveletMessages.blueprintError(
+                    "pavelet.blueprint.unknown_item",
+                    "Unknown or invalid item: %s", String.valueOf(itemId)));
             return 0;
         }
         return bindLocalTool(source, itemId);
@@ -352,7 +362,11 @@ public final class PaveletClientCommand {
         PlayerPaveletData current = ClientInteractionHandler.getPlayerData(player);
         ClientInteractionHandler.setPlayerData(player, current.withBoundTool(itemId));
         ClientInteractionHandler.resetPendingBuildConfirm();
-        source.sendFeedback(Component.literal("§7[§6Pavelet Blueprint§7] Bound tool set to §e" + itemId));
+        source.sendFeedback(PaveletMessages.blueprint(
+                "pavelet.blueprint.bound_tool_set",
+                "Bound tool set to %s",
+                ChatFormatting.GRAY,
+                PaveletMessages.styled(itemId.toString(), ChatFormatting.YELLOW)));
         return 1;
     }
 
@@ -361,16 +375,37 @@ public final class PaveletClientCommand {
         PathPreset preset = PathPresetManager.getClientPreset(data.activePreset());
         String presetName = PaveletHudOverlay.resolvePresetDisplayName(preset, data.activePreset());
         int wpCount = ClientWaypointSession.getInstance().size();
-        String lockState = PaveletServerState.isStencilLocked() ? "§eLOCKED" : "§aUnlocked";
-        MutableComponent msg = Component.literal("§6[Pavelet Blueprint Status]\n"
-                + "  §7Mode: " + (data.enabled() ? "§aON" : "§cOFF") + " §7| Stencil: " + lockState + "\n"
-                + "  §7Preset: §e" + presetName + " §7| Radius: §e" + data.radiusOverride() + "\n"
-                + "  §7Bound Tool: §e" + data.boundTool() + " §7| Waypoints: §e" + wpCount + "\n  ");
-        Component openMenuBtn = Component.translatableWithFallback("pavelet.help.open_menu_btn", "§b[⚙ Open Menu]")
+        Component modeLabel = data.enabled()
+                ? Component.translatableWithFallback("pavelet.status.on", "ON").withStyle(ChatFormatting.GREEN)
+                : Component.translatableWithFallback("pavelet.status.off", "OFF").withStyle(ChatFormatting.RED);
+        Component lockState = PaveletServerState.isStencilLocked()
+                ? Component.translatableWithFallback("pavelet.status.locked", "LOCKED").withStyle(ChatFormatting.YELLOW)
+                : Component.translatableWithFallback("pavelet.status.unlocked", "Unlocked").withStyle(ChatFormatting.GREEN);
+
+        MutableComponent msg = PaveletMessages.body("pavelet.blueprint.status_header", "[Pavelet Blueprint Status]", ChatFormatting.GOLD)
+                .append("\n  ")
+                .append(PaveletMessages.body("pavelet.blueprint.status_line1", "Mode: %s | Stencil: %s",
+                        ChatFormatting.GRAY, modeLabel, lockState))
+                .append("\n  ")
+                .append(PaveletMessages.body("pavelet.blueprint.status_line2", "Preset: %s | Radius: %s",
+                        ChatFormatting.GRAY,
+                        PaveletMessages.styled(presetName, ChatFormatting.YELLOW),
+                        PaveletMessages.styled(String.valueOf(data.radiusOverride()), ChatFormatting.YELLOW)))
+                .append("\n  ")
+                .append(PaveletMessages.body("pavelet.blueprint.status_line3", "Bound Tool: %s | Waypoints: %s",
+                        ChatFormatting.GRAY,
+                        PaveletMessages.styled(data.boundTool().toString(), ChatFormatting.YELLOW),
+                        PaveletMessages.styled(String.valueOf(wpCount), ChatFormatting.YELLOW)))
+                .append("\n  ");
+        Component openMenuBtn = Component.translatableWithFallback("pavelet.help.open_menu_btn", "[⚙ Open Menu]")
                 .withStyle(Style.EMPTY
+                        .withColor(ChatFormatting.AQUA)
                         .withClickEvent(new ClickEvent.RunCommand("/pvl menu"))
                         .withHoverEvent(new HoverEvent.ShowText(
-                                Component.translatableWithFallback("pavelet.help.open_menu_hover", "§7Click to open Pavelet Configuration & Presets"))));
+                                Component.translatableWithFallback(
+                                        "pavelet.help.open_menu_hover",
+                                        "Click to open Pavelet Configuration & Presets")
+                                        .withStyle(ChatFormatting.GRAY))));
         msg.append(openMenuBtn);
         source.sendFeedback(msg);
         return 1;

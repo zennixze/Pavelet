@@ -10,11 +10,16 @@ import com.pavelet.network.c2s.WaypointActionPayload;
 import com.pavelet.server.permission.PaveletPermissions;
 import com.pavelet.server.session.ServerCustomPresetManager;
 import com.pavelet.server.session.ServerWaypointSession;
+import com.pavelet.util.PaveletMessages;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.Items;
 
 /**
@@ -34,20 +39,26 @@ public final class ServerNetworkReceiverHandler {
             context.server().execute(() -> {
                 PlayerPaveletData data = ServerInteractionHandler.getPlayerData(player);
                 if (!ServerInteractionHandler.canPlayerModifyWorld(player)) {
-                    player.sendSystemMessage(Component.literal("§c[Pavelet] Pavelet is disabled in Spectator or Adventure mode!"), true);
+                    player.sendSystemMessage(PaveletMessages.error(
+                            "pavelet.cmd.disabled_gamemode_toggle",
+                            "Pavelet is disabled in Spectator or Adventure mode!"), true);
                     ServerInteractionHandler.syncPlayerData(player, data);
                     return;
                 }
                 if (!PaveletPermissions.check(player, PaveletPermissions.PAVELET_USE, 0)) {
-                    player.sendSystemMessage(Component.literal("§c[Pavelet] You do not have permission to use Pavelet!"), true);
+                    player.sendSystemMessage(PaveletMessages.error(
+                            "pavelet.cmd.no_permission_use",
+                            "You do not have permission to use Pavelet!"), true);
                     ServerInteractionHandler.syncPlayerData(player, data);
                     return;
                 }
                 boolean newEnabled = !data.enabled();
                 ServerInteractionHandler.setPlayerData(player, data.withEnabled(newEnabled));
-                player.sendSystemMessage(Component.translatableWithFallback(
-                        newEnabled ? "pavelet.hud.toggle_on" : "pavelet.hud.toggle_off",
-                        newEnabled ? "§7[§6Pavelet§7] §aEnabled" : "§7[§6Pavelet§7] §cDisabled"), true);
+                player.sendSystemMessage(
+                        newEnabled
+                                ? PaveletMessages.success("pavelet.hud.toggle_on", "Enabled")
+                                : PaveletMessages.prefixed("pavelet.hud.toggle_off", "Disabled", ChatFormatting.RED),
+                        true);
             });
         });
 
@@ -62,7 +73,9 @@ public final class ServerNetworkReceiverHandler {
                     return;
                 }
                 if (presetId == null || !PathPresetManager.hasPreset(presetId)) {
-                    player.sendSystemMessage(Component.literal("§c[Pavelet] Unknown server preset: " + presetId), true);
+                    player.sendSystemMessage(PaveletMessages.error(
+                            "pavelet.net.unknown_server_preset",
+                            "Unknown server preset: %s", String.valueOf(presetId)), true);
                     ServerInteractionHandler.syncPlayerData(player, data);
                     return;
                 }
@@ -86,9 +99,9 @@ public final class ServerNetworkReceiverHandler {
                     return;
                 }
                 if (!ServerCustomPresetManager.isPlayerAllowedCustomPresets(player)) {
-                    player.sendSystemMessage(Component.translatableWithFallback(
+                    player.sendSystemMessage(PaveletMessages.error(
                             "pavelet.hud.personal_preset_disabled",
-                            "§c[Pavelet] Custom personal presets are disabled on this server."), true);
+                            "Custom personal presets are disabled on this server."), true);
                     ServerInteractionHandler.syncServerConfig(player);
                     reconcileRejectedCustomPreset(player, data, submitted != null ? submitted.id() : null);
                     return;
@@ -97,7 +110,9 @@ public final class ServerNetworkReceiverHandler {
                         || PathPresetManager.hasPreset(submitted.id())
                         || PresetDiskIO.isBuiltinPresetId(submitted.id())) {
                     String idStr = (submitted != null && submitted.id() != null) ? submitted.id().toString() : "null";
-                    Component msg = Component.literal("§c[Pavelet] Preset ID '" + idStr + "' is reserved by the server.");
+                    Component msg = PaveletMessages.error(
+                            "pavelet.net.preset_id_reserved",
+                            "Preset ID '%s' is reserved by the server.", idStr);
                     player.sendSystemMessage(msg, true);
                     player.sendSystemMessage(msg, false);
                     reconcileRejectedCustomPreset(player, data, submitted != null ? submitted.id() : null);
@@ -105,13 +120,15 @@ public final class ServerNetworkReceiverHandler {
                 }
                 PresetValidator.ValidationResult validation = PresetValidator.validatePersonalPreset(submitted);
                 if (!validation.valid()) {
-                    Component msg = Component.literal("§c[Pavelet] Personal preset rejected: " + validation.errorMessage());
+                    Component msg = PaveletMessages.error(
+                            "pavelet.net.personal_preset_rejected",
+                            "Personal preset rejected: %s",
+                            validation.errorMessage() != null ? validation.errorMessage() : "Invalid preset");
                     player.sendSystemMessage(msg, true);
                     player.sendSystemMessage(msg, false);
-                    if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                    if (player.level() instanceof ServerLevel serverLevel) {
                         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
-                                net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+                                SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.8f, 0.5f);
                     }
                     reconcileRejectedCustomPreset(player, data, submitted.id());
                     return;
@@ -156,7 +173,9 @@ public final class ServerNetworkReceiverHandler {
                 }
                 if (toolId == null || !BuiltInRegistries.ITEM.containsKey(toolId)
                         || BuiltInRegistries.ITEM.getValue(toolId) == Items.AIR) {
-                    player.sendSystemMessage(Component.literal("§c[Pavelet] Invalid bound tool item: " + toolId), true);
+                    player.sendSystemMessage(PaveletMessages.error(
+                            "pavelet.net.invalid_bound_tool",
+                            "Invalid bound tool item: %s", String.valueOf(toolId)), true);
                     ServerInteractionHandler.syncPlayerData(player, data);
                     return;
                 }
@@ -173,7 +192,9 @@ public final class ServerNetworkReceiverHandler {
                 ServerWaypointSession session = ServerWaypointSession.getSession(player.getUUID());
                 if (!PaveletPermissions.check(player, PaveletPermissions.PAVELET_WAYPOINT_USE, 0)) {
                     if (action == WaypointActionPayload.Action.ADD || action == WaypointActionPayload.Action.CONFIRM) {
-                        player.sendSystemMessage(Component.literal("§c[Pavelet] You do not have permission for waypoint actions!"), true);
+                        player.sendSystemMessage(PaveletMessages.error(
+                                "pavelet.net.no_permission_waypoint",
+                                "You do not have permission for waypoint actions!"), true);
                     }
                     ServerInteractionHandler.syncWaypoints(player, session);
                     return;
@@ -184,8 +205,9 @@ public final class ServerNetworkReceiverHandler {
                 }
                 if (!ServerInteractionHandler.canPlayerModifyWorld(player) && action != WaypointActionPayload.Action.CLEAR) {
                     if (action == WaypointActionPayload.Action.ADD || action == WaypointActionPayload.Action.CONFIRM) {
-                        player.sendSystemMessage(Component.literal(
-                                "§c[Pavelet] Waypoints and path building are disabled in Spectator or Adventure mode!"), true);
+                        player.sendSystemMessage(PaveletMessages.error(
+                                "pavelet.net.waypoints_disabled_gamemode",
+                                "Waypoints and path building are disabled in Spectator or Adventure mode!"), true);
                     }
                     ServerInteractionHandler.syncWaypoints(player, session);
                     return;
@@ -200,32 +222,31 @@ public final class ServerNetworkReceiverHandler {
                             ServerWaypointSession.AddWaypointStatus status = session.addWaypointWithStatus(pos);
                             if (status == ServerWaypointSession.AddWaypointStatus.ADDED) {
                                 ServerInteractionHandler.broadcastCoopWaypoints(player, session, false);
-                                if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                                if (player.level() instanceof ServerLevel serverLevel) {
                                     // Exclude acting player to prevent double-audio echo (client already played locally)
                                     serverLevel.playSound(player, player.getX(), player.getY(), player.getZ(),
-                                            net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
-                                            net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.2f);
+                                            SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7f, 1.2f);
                                 }
                             } else {
                                 ServerInteractionHandler.sendWaypointRejectionFeedback(player, status);
                             }
                         } else {
-                            player.sendSystemMessage(Component.literal("§c[Pavelet] Waypoint out of reach!"), true);
+                            player.sendSystemMessage(PaveletMessages.error(
+                                    "pavelet.hud.waypoint_out_of_reach", "Waypoint out of reach!"), true);
                         }
                         ServerInteractionHandler.syncWaypoints(player, session);
                     }
                     case CONFIRM -> {
                         if (resolvedPreset.missingOrDisallowed() || resolvedPreset.preset() == null) {
                             ServerInteractionHandler.setPlayerData(player, data.withPreset(PlayerPaveletData.DEFAULT_PRESET));
-                            Component err = Component.translatableWithFallback(
+                            Component err = PaveletMessages.error(
                                     "pavelet.hud.personal_preset_unavailable",
-                                    "§c[Pavelet] Active personal preset is unavailable or disabled on this server. Reverted to default preset.");
+                                    "Active personal preset is unavailable or disabled on this server. Reverted to default preset.");
                             player.sendSystemMessage(err, true);
                             player.sendSystemMessage(err, false);
-                            if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                            if (player.level() instanceof ServerLevel serverLevel) {
                                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                        net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
-                                        net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.5f);
+                                        SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.8f, 0.5f);
                             }
                             ServerInteractionHandler.syncWaypoints(player, session);
                         } else {
@@ -234,21 +255,17 @@ public final class ServerNetworkReceiverHandler {
                         }
                     }
                     case UNDO -> {
-                        if (session.undoWaypoint().isPresent()
-                                && player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                        if (session.undoWaypoint().isPresent() && player.level() instanceof ServerLevel serverLevel) {
                             serverLevel.playSound(player, player.getX(), player.getY(), player.getZ(),
-                                    net.minecraft.sounds.SoundEvents.DISPENSER_DISPENSE,
-                                    net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.5f);
+                                    SoundEvents.DISPENSER_DISPENSE, SoundSource.PLAYERS, 0.7f, 1.5f);
                         }
                         ServerInteractionHandler.syncWaypoints(player, session);
                         ServerInteractionHandler.broadcastCoopWaypoints(player, session, session.isEmpty());
                     }
                     case REDO -> {
-                        if (session.redoWaypoint().isPresent()
-                                && player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                        if (session.redoWaypoint().isPresent() && player.level() instanceof ServerLevel serverLevel) {
                             serverLevel.playSound(player, player.getX(), player.getY(), player.getZ(),
-                                    net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
-                                    net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.2f);
+                                    SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7f, 1.2f);
                         }
                         ServerInteractionHandler.syncWaypoints(player, session);
                         ServerInteractionHandler.broadcastCoopWaypoints(player, session, session.isEmpty());

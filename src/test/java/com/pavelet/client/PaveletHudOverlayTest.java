@@ -19,19 +19,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PaveletHudOverlayTest {
 
+    private static TranslatableContents extractBodyTranslatable(Component msg) {
+        if (msg.getContents() instanceof TranslatableContents tc) {
+            return tc;
+        }
+        return msg.getSiblings().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Expected TranslatableContents inside: " + msg));
+    }
+
     @Test
     @DisplayName("Mode toggle messages generate correct translatable components")
     void testModeToggleMessages() {
         Component onMsg = PaveletHudOverlay.getModeToggleMessage(true);
         Component offMsg = PaveletHudOverlay.getModeToggleMessage(false);
 
-        assertThat(onMsg.getContents()).isInstanceOf(TranslatableContents.class);
-        TranslatableContents onContents = (TranslatableContents) onMsg.getContents();
-        assertThat(onContents.getKey()).isEqualTo("pavelet.hud.toggle_on");
-
-        assertThat(offMsg.getContents()).isInstanceOf(TranslatableContents.class);
-        TranslatableContents offContents = (TranslatableContents) offMsg.getContents();
-        assertThat(offContents.getKey()).isEqualTo("pavelet.hud.toggle_off");
+        assertThat(extractBodyTranslatable(onMsg).getKey()).isEqualTo("pavelet.hud.toggle_on");
+        assertThat(extractBodyTranslatable(offMsg).getKey()).isEqualTo("pavelet.hud.toggle_off");
     }
 
     @Test
@@ -40,28 +47,25 @@ class PaveletHudOverlayTest {
         Identifier id = Identifier.fromNamespaceAndPath("pavelet", "rustic_dirt_path");
         Component msg = PaveletHudOverlay.getPresetSelectedMessage(id, "Rustic Dirt Path");
 
-        assertThat(msg.getContents()).isInstanceOf(TranslatableContents.class);
-        TranslatableContents contents = (TranslatableContents) msg.getContents();
+        TranslatableContents contents = extractBodyTranslatable(msg);
         assertThat(contents.getKey()).isEqualTo("pavelet.hud.preset_selected");
-        assertThat(contents.getArgs()).contains("Rustic Dirt Path");
+        assertThat(msg.getString()).contains("Rustic Dirt Path");
     }
 
     @Test
     @DisplayName("Radius changed messages generate correct translatable components")
     void testRadiusChangedMessage() {
         Component msg = PaveletHudOverlay.getRadiusChangedMessage(4);
-        assertThat(msg.getContents()).isInstanceOf(TranslatableContents.class);
-        TranslatableContents contents = (TranslatableContents) msg.getContents();
+        TranslatableContents contents = extractBodyTranslatable(msg);
         assertThat(contents.getKey()).isEqualTo("pavelet.hud.radius_changed");
-        assertThat(contents.getArgs()).contains(4);
+        assertThat(msg.getString()).contains("4");
     }
 
     @Test
     @DisplayName("Missing materials messages generate correct translatable components")
     void testMissingMaterialsMessage() {
         Component msg = PaveletHudOverlay.getMissingMaterialsMessage("Cobblestone", 12);
-        assertThat(msg.getContents()).isInstanceOf(TranslatableContents.class);
-        TranslatableContents contents = (TranslatableContents) msg.getContents();
+        TranslatableContents contents = extractBodyTranslatable(msg);
         assertThat(contents.getKey()).isEqualTo("pavelet.hud.missing_materials");
         assertThat(contents.getArgs()).contains("Cobblestone", 12);
     }
@@ -72,20 +76,16 @@ class PaveletHudOverlayTest {
         BlockPos pos = new BlockPos(10, 64, 20);
 
         Component addMsg = PaveletHudOverlay.getWaypointAddedMessage(pos, 2);
-        assertThat(addMsg.getContents()).isInstanceOf(TranslatableContents.class);
-        assertThat(((TranslatableContents) addMsg.getContents()).getKey()).isEqualTo("pavelet.hud.waypoint_added");
+        assertThat(extractBodyTranslatable(addMsg).getKey()).isEqualTo("pavelet.hud.waypoint_added");
 
         Component undoMsg = PaveletHudOverlay.getWaypointUndoMessage(pos, 1);
-        assertThat(undoMsg.getContents()).isInstanceOf(TranslatableContents.class);
-        assertThat(((TranslatableContents) undoMsg.getContents()).getKey()).isEqualTo("pavelet.hud.waypoint_undo");
+        assertThat(extractBodyTranslatable(undoMsg).getKey()).isEqualTo("pavelet.hud.waypoint_undo");
 
         Component clearMsg = PaveletHudOverlay.getWaypointClearedMessage(3);
-        assertThat(clearMsg.getContents()).isInstanceOf(TranslatableContents.class);
-        assertThat(((TranslatableContents) clearMsg.getContents()).getKey()).isEqualTo("pavelet.hud.waypoint_cleared");
+        assertThat(extractBodyTranslatable(clearMsg).getKey()).isEqualTo("pavelet.hud.waypoint_cleared");
 
         Component confirmMsg = PaveletHudOverlay.getWaypointConfirmedMessage(4);
-        assertThat(confirmMsg.getContents()).isInstanceOf(TranslatableContents.class);
-        assertThat(((TranslatableContents) confirmMsg.getContents()).getKey()).isEqualTo("pavelet.hud.waypoint_confirmed");
+        assertThat(extractBodyTranslatable(confirmMsg).getKey()).isEqualTo("pavelet.hud.waypoint_confirmed");
     }
 
     @Test

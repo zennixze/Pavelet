@@ -129,7 +129,7 @@ public final class DedicatedServerClientGameTests {
         context.waitForScreen(PaveletPresetScreen.class);
         context.waitTicks(2);
 
-        assertTrue(screenContainsText(context, "Server Preset (read-only) — Click Copy to customize"),
+        assertTrue(screenContainsText(context, "Server Preset (read-only): Click Copy to customize"),
                 "Remote server Tab 1 with allowCustomPlayerPresets=true must show Server Preset read-only banner");
         assertTrue(isButtonActive(context, "+ New"), "Remote server with allowCustomPlayerPresets=true must allow + New");
         assertTrue(isButtonActive(context, "Copy"), "Remote server with allowCustomPlayerPresets=true must allow Copy");
@@ -140,7 +140,7 @@ public final class DedicatedServerClientGameTests {
         // Copy Stone Cobble Road into an editable personal preset and add a non-terrain block (deepslate_bricks) to its palette
         clickButtonContaining(context, "Stone Cobble Road");
         clickButtonExact(context, "Copy");
-        assertTrue(screenContainsText(context, "Personal Preset (editable — synced to server)"),
+        assertTrue(screenContainsText(context, "Personal Preset (editable, synced to server)"),
                 "Copied personal preset on remote server must show editable synced banner");
         assertTrue(isSliderActive(context, "Radius:"), "Personal preset Radius slider must be editable");
         assertTrue(isSliderActive(context, "Jitter:"), "Personal preset Jitter slider must be editable");
@@ -156,7 +156,7 @@ public final class DedicatedServerClientGameTests {
 
         // Tab 3 Gameplay Page 1/2: 5 server rules locked, Default Radius slider active
         clickButtonContaining(context, "Gameplay");
-        assertTrue(screenContainsText(context, "Remote Server — Synced server rules (read-only)"),
+        assertTrue(screenContainsText(context, "Remote Server: Synced server rules (read-only)"),
                 "Remote server Tab 3 must display yellow synced rules banner");
         assertTrue(isSliderActive(context, "Default Radius"), "Default Radius must remain editable on remote server");
         assertFalse(isButtonActive(context, "Require Survival Materials"), "Require Survival Materials must be locked");
@@ -238,7 +238,7 @@ public final class DedicatedServerClientGameTests {
         context.setScreen(() -> new PaveletPresetScreen(null));
         context.waitForScreen(PaveletPresetScreen.class);
         context.waitTicks(2);
-        assertTrue(screenContainsText(context, "Personal Preset (editable — synced to server)"),
+        assertTrue(screenContainsText(context, "Personal Preset (editable, synced to server)"),
                 "Reopening GUI with active personal preset must auto-select it as editable");
         clickButtonExact(context, "Delete");
         context.waitForScreen(ConfirmScreen.class);
@@ -265,7 +265,7 @@ public final class DedicatedServerClientGameTests {
         context.waitForScreen(PaveletPresetScreen.class);
         context.waitTicks(2);
 
-        assertTrue(screenContainsText(context, "Remote Server — Presets are read-only"),
+        assertTrue(screenContainsText(context, "Remote Server: Presets are read-only"),
                 "Remote server Tab 1 with allowCustomPlayerPresets=false must show full read-only banner");
         assertFalse(isButtonActive(context, "+ New"), "allowCustomPlayerPresets=false must lock + New button");
         assertFalse(isButtonActive(context, "Copy"), "allowCustomPlayerPresets=false must lock Copy button");

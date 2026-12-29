@@ -1,10 +1,12 @@
 package com.pavelet.client.gui;
 
 import com.pavelet.config.PaveletConfig;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -30,7 +32,7 @@ public final class PaveletVisualsTabHelper {
         Component subTitle = Component.translatableWithFallback(
                 "pavelet.gui.visuals.subtitle",
                 "Client Preferences (Active in All Modes)"
-        ).withStyle(net.minecraft.ChatFormatting.DARK_AQUA);
+        ).withStyle(ChatFormatting.DARK_AQUA);
         screen.addRenderable(new StringWidget(col1X, y, totalW, 12, subTitle, screen.getFont()));
         y += 14;
 
@@ -157,7 +159,7 @@ public final class PaveletVisualsTabHelper {
         screen.addRenderableWidgetHelper(Button.builder(
                 Component.translatableWithFallback("pavelet.config.configureKeyBinds", "Configure Key Binds..."), b -> {
             if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
-                screen.getMinecraftInstance().gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(screen, screen.getMinecraftInstance().options));
+                screen.getMinecraftInstance().gui.setScreen(new KeyBindsScreen(screen, screen.getMinecraftInstance().options));
             }
         }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.config.configureKeyBinds.desc",
                         "Open Minecraft Controls & Key Binds menu to customize all Pavelet shortcut keys.")))

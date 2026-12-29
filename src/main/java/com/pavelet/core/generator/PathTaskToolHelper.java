@@ -2,7 +2,7 @@ package com.pavelet.core.generator;
 
 import com.pavelet.economy.DurabilityManager;
 import com.pavelet.economy.ToolRequirementResolver;
-import net.minecraft.network.chat.Component;
+import com.pavelet.util.PaveletMessages;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -44,15 +44,21 @@ public final class PathTaskToolHelper {
             int slot = ToolRequirementResolver.findMatchingTool(serverPlayer.getInventory(), requiredTag);
             if (slot == -1) {
                 String toolType = requiredTag.location().getPath();
-                serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] No " + toolType + " remaining! Construction stopped."), true);
+                serverPlayer.sendSystemMessage(
+                        PaveletMessages.error("pavelet.hud.no_tool_remaining",
+                                "No %s remaining! Construction stopped.", toolType),
+                        true);
                 return null;
             }
             ItemStack replacement = serverPlayer.getInventory().getItem(slot);
             serverPlayer.getInventory().setItem(slot, serverPlayer.getMainHandItem());
             serverPlayer.setItemInHand(InteractionHand.MAIN_HAND, replacement);
             tool = replacement;
-            serverPlayer.sendSystemMessage(Component.literal("§e[Pavelet] Equipped " + tool.getHoverName().getString() +
-                    " (" + formatDurability(tool) + " dur remaining)"), true);
+            serverPlayer.sendSystemMessage(
+                    PaveletMessages.warn("pavelet.hud.tool_equipped",
+                            "Equipped %s (%s dur remaining)",
+                            tool.getHoverName().getString(), formatDurability(tool)),
+                    true);
         }
         return tool;
     }
@@ -83,15 +89,21 @@ public final class PathTaskToolHelper {
             int slot = ToolRequirementResolver.findMatchingBoundTool(serverPlayer.getInventory(), boundToolId);
             if (slot == -1) {
                 String toolName = boundToolId.getPath().replace('_', ' ');
-                serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] No " + toolName + " remaining! Construction stopped."), true);
+                serverPlayer.sendSystemMessage(
+                        PaveletMessages.error("pavelet.hud.no_tool_remaining",
+                                "No %s remaining! Construction stopped.", toolName),
+                        true);
                 return null;
             }
             ItemStack replacement = serverPlayer.getInventory().getItem(slot);
             serverPlayer.getInventory().setItem(slot, serverPlayer.getMainHandItem());
             serverPlayer.setItemInHand(InteractionHand.MAIN_HAND, replacement);
             tool = replacement;
-            serverPlayer.sendSystemMessage(Component.literal("§e[Pavelet] Equipped " + tool.getHoverName().getString() +
-                    " (" + formatDurability(tool) + " dur remaining)"), true);
+            serverPlayer.sendSystemMessage(
+                    PaveletMessages.warn("pavelet.hud.tool_equipped",
+                            "Equipped %s (%s dur remaining)",
+                            tool.getHoverName().getString(), formatDurability(tool)),
+                    true);
         }
         return tool;
     }
@@ -139,8 +151,11 @@ public final class PathTaskToolHelper {
             ItemStack replacement = serverPlayer.getInventory().getItem(slot);
             serverPlayer.getInventory().setItem(slot, ItemStack.EMPTY);
             serverPlayer.setItemInHand(InteractionHand.MAIN_HAND, replacement);
-            serverPlayer.sendSystemMessage(Component.literal("§e[Pavelet] Tool broke! Equipped " + replacement.getHoverName().getString() +
-                    " (" + formatDurability(replacement) + " dur remaining)"), true);
+            serverPlayer.sendSystemMessage(
+                    PaveletMessages.warn("pavelet.hud.tool_broke_equipped",
+                            "Tool broke! Equipped %s (%s dur remaining)",
+                            replacement.getHoverName().getString(), formatDurability(replacement)),
+                    true);
             return true;
         }
 
@@ -148,7 +163,10 @@ public final class PathTaskToolHelper {
             return true;
         }
 
-        serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] No matching tool remaining! Construction stopped."), true);
+        serverPlayer.sendSystemMessage(
+                PaveletMessages.error("pavelet.hud.no_matching_tool",
+                        "No matching tool remaining! Construction stopped."),
+                true);
         return false;
     }
 
@@ -176,10 +194,16 @@ public final class PathTaskToolHelper {
                 serverPlayer.getInventory().setItem(slot, ItemStack.EMPTY);
                 serverPlayer.setItemInHand(InteractionHand.MAIN_HAND, replacement);
                 toolStack = replacement;
-                serverPlayer.sendSystemMessage(Component.literal("§e[Pavelet] Tool broke! Equipped " + toolStack.getHoverName().getString() +
-                        " (" + formatDurability(toolStack) + " dur remaining)"), true);
+                serverPlayer.sendSystemMessage(
+                        PaveletMessages.warn("pavelet.hud.tool_broke_equipped",
+                                "Tool broke! Equipped %s (%s dur remaining)",
+                                toolStack.getHoverName().getString(), formatDurability(toolStack)),
+                        true);
             } else {
-                serverPlayer.sendSystemMessage(Component.literal("§c[Pavelet] No matching tool remaining! Construction stopped."), true);
+                serverPlayer.sendSystemMessage(
+                        PaveletMessages.error("pavelet.hud.no_matching_tool",
+                                "No matching tool remaining! Construction stopped."),
+                        true);
                 return null;
             }
         }

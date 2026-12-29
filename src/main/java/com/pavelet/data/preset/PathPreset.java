@@ -3,7 +3,9 @@ package com.pavelet.data.preset;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.pavelet.core.math.SimplexNoiseHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 import java.util.Objects;
@@ -142,11 +144,11 @@ public record PathPreset(
     /**
      * Checks if the given block state belongs to this preset's palette.
      */
-    public boolean containsBlock(net.minecraft.world.level.block.state.BlockState state) {
+    public boolean containsBlock(BlockState state) {
         if (state == null) {
             return false;
         }
-        Identifier id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (PaletteEntry entry : palette) {
             if (entry.blockId().equals(id)) {
                 return true;

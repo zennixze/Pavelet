@@ -12,6 +12,7 @@ import com.pavelet.economy.ToolRequirementResolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.resources.Identifier;
@@ -20,6 +21,10 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -294,7 +299,7 @@ public final class BlueprintAutoPickHandler {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        if (stack.has(net.minecraft.core.component.DataComponents.FOOD)) {
+        if (stack.has(DataComponents.FOOD)) {
             return true;
         }
         if (stack.is(ItemTags.SWORDS)
@@ -305,10 +310,10 @@ public final class BlueprintAutoPickHandler {
             return true;
         }
         Item item = stack.getItem();
-        if (item instanceof net.minecraft.world.item.ShieldItem
-                || item instanceof net.minecraft.world.item.TridentItem
-                || item instanceof net.minecraft.world.item.MaceItem
-                || item instanceof net.minecraft.world.item.ProjectileWeaponItem) {
+        if (item instanceof ShieldItem
+                || item instanceof TridentItem
+                || item instanceof MaceItem
+                || item instanceof ProjectileWeaponItem) {
             return true;
         }
         return item == Items.WOODEN_SWORD || item == Items.STONE_SWORD

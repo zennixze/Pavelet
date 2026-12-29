@@ -11,6 +11,8 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 
+import java.util.function.Predicate;
+
 /**
  * Brigadier command hierarchy for Pavelet (/pavelet and /pvl).
  * Provides player and admin control over presets, radius, tools, undo, cancel, clear, and reload.
@@ -26,15 +28,15 @@ public final class PaveletCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        java.util.function.Predicate<CommandSourceStack> rootReq = source ->
+        Predicate<CommandSourceStack> rootReq = source ->
                 PaveletPermissions.check(source, PaveletPermissions.PAVELET_USE, 0)
                         || PaveletPermissions.check(source, PaveletPermissions.PAVELET_WAYPOINT_USE, 0)
                         || PaveletPermissions.check(source, PaveletPermissions.PAVELET_ADMIN, 2);
-        java.util.function.Predicate<CommandSourceStack> useReq = source ->
+        Predicate<CommandSourceStack> useReq = source ->
                 PaveletPermissions.check(source, PaveletPermissions.PAVELET_USE, 0);
-        java.util.function.Predicate<CommandSourceStack> waypointReq = source ->
+        Predicate<CommandSourceStack> waypointReq = source ->
                 PaveletPermissions.check(source, PaveletPermissions.PAVELET_WAYPOINT_USE, 0);
-        java.util.function.Predicate<CommandSourceStack> adminReq = source ->
+        Predicate<CommandSourceStack> adminReq = source ->
                 PaveletPermissions.check(source, PaveletPermissions.PAVELET_ADMIN, 2);
 
         var paveletRoot = Commands.literal("pavelet")

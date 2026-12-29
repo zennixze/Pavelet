@@ -65,7 +65,12 @@ class PathBuildQueueTest {
             world.setBlockState(tallGrass, Blocks.SHORT_GRASS.defaultBlockState());
         }
 
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, foliage, true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .foliage(foliage)
+                .creative(true)
+                .build();
         assertThat(task.isComplete()).isFalse();
         assertThat(task.getTotalBlocks()).isEqualTo(120);
 
@@ -104,7 +109,11 @@ class PathBuildQueueTest {
             world.setBlockState(ground, Blocks.DIRT.defaultBlockState());
         }
 
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, Map.of(), true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .creative(true)
+                .build();
         task.executeBatch(world, null, null, 40);
         assertThat(task.getCurrentProgressIndex()).isEqualTo(40);
         task.cancel();
@@ -132,7 +141,12 @@ class PathBuildQueueTest {
         );
         for (BlockPos p : positions) world.setBlockState(p, Blocks.DIRT.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, Map.of(), false, PathBuildTask.BuildMode.INSTANT);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
         Map<Item, Integer> reqs = task.getRequiredMaterials(world);
         assertThat(reqs).containsEntry(Items.COBBLESTONE, 3);
 
@@ -155,7 +169,12 @@ class PathBuildQueueTest {
         );
         for (BlockPos p : positions) world.setBlockState(p, Blocks.DIRT.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, Map.of(), false, PathBuildTask.BuildMode.PROXIMITY);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.PROXIMITY)
+                .build();
         assertThat(task.getBuildMode()).isEqualTo(PathBuildTask.BuildMode.PROXIMITY);
 
         int batch1 = task.executeBatch(world, null, null, 10);
@@ -176,7 +195,12 @@ class PathBuildQueueTest {
         );
         for (BlockPos p : positions) world.setBlockState(p, Blocks.DIRT.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, Map.of(), true, PathBuildTask.BuildMode.PROXIMITY);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .creative(true)
+                .buildMode(PathBuildTask.BuildMode.PROXIMITY)
+                .build();
         assertThat(task.getRemainingPositions()).hasSize(3);
 
         int batch1 = task.executeBatch(world, null, null, 1);
@@ -197,7 +221,11 @@ class PathBuildQueueTest {
             world.setBlockState(pos, Blocks.SAND.defaultBlockState());
         }
 
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, Map.of(), true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .creative(true)
+                .build();
         queue.queueTask(task);
         assertThat(queue.hasActiveTask(playerId)).isTrue();
         assertThat(queue.getActiveTaskCount()).isEqualTo(1);
@@ -219,7 +247,11 @@ class PathBuildQueueTest {
         List<BlockPos> positions = List.of(new BlockPos(0, 64, 0));
         Map<BlockPos, BlockState> targetStates = Map.of(new BlockPos(0, 64, 0), Blocks.STONE.defaultBlockState());
 
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, Map.of(), true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .creative(true)
+                .build();
         queue.queueTask(task);
 
         boolean cancelled = queue.cancelTask(playerId);
@@ -238,7 +270,12 @@ class PathBuildQueueTest {
         world.setBlockState(p2, Blocks.DIRT.defaultBlockState());
 
         Map<BlockPos, BlockState> targets = Map.of(p1, Blocks.COBBLESTONE.defaultBlockState(), p2, Blocks.GRAVEL.defaultBlockState());
-        PathBuildTask task = new PathBuildTask(playerId, List.of(p1, p2), targets, Map.of(), false, PathBuildTask.BuildMode.INSTANT);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(List.of(p1, p2))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+                .build();
 
         task.executeBatch(world, null, null, 1);
         assertThat(task.getCurrentProgressIndex()).isEqualTo(1);
@@ -258,7 +295,11 @@ class PathBuildQueueTest {
         PathBuildQueue queue = PathBuildQueue.getInstance();
         List<BlockPos> positions = List.of(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0));
         Map<BlockPos, BlockState> targets = Map.of(positions.get(0), Blocks.STONE.defaultBlockState(), positions.get(1), Blocks.STONE.defaultBlockState());
-        PathBuildTask task = new PathBuildTask(playerId, positions, targets, Map.of(), true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targets)
+                .creative(true)
+                .build();
         queue.queueTask(task);
 
         ServerWaypointSession session = ServerWaypointSession.getSession(playerId);
@@ -282,7 +323,11 @@ class PathBuildQueueTest {
         PathBuildQueue queue = PathBuildQueue.getInstance();
         List<BlockPos> positions = List.of(new BlockPos(0, 64, 0));
         Map<BlockPos, BlockState> targetStates = Map.of(new BlockPos(0, 64, 0), Blocks.STONE.defaultBlockState());
-        PathBuildTask task = new PathBuildTask(playerId, positions, targetStates, Map.of(), true);
+        PathBuildTask task = PathBuildTask.builder(playerId)
+                .positions(positions)
+                .targetStates(targetStates)
+                .creative(true)
+                .build();
         queue.queueTask(task);
 
         ServerWaypointSession session = ServerWaypointSession.getSession(playerId);

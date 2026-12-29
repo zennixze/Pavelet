@@ -1,6 +1,7 @@
 package com.pavelet.server;
 
 import com.pavelet.config.PaveletConfig;
+import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
@@ -126,30 +127,18 @@ class ServerCustomPresetManagerTest {
     @Test
     @DisplayName("PathBuildTask tracks personalPreset flag accurately for mid-build server revocation")
     void testPathBuildTaskPersonalPresetFlag() {
-        var personalTask = new com.pavelet.core.generator.PathBuildTask(
-                java.util.UUID.randomUUID(),
-                List.of(),
-                java.util.Map.of(),
-                java.util.Map.of(),
-                false,
-                com.pavelet.core.generator.PathBuildTask.BuildMode.PROXIMITY,
-                null,
-                makePreset("my_road", "My Road", "cobblestone"),
-                null,
-                false
-        );
-        var serverTask = new com.pavelet.core.generator.PathBuildTask(
-                java.util.UUID.randomUUID(),
-                List.of(),
-                java.util.Map.of(),
-                java.util.Map.of(),
-                false,
-                com.pavelet.core.generator.PathBuildTask.BuildMode.PROXIMITY,
-                null,
-                makePreset("rustic_dirt_path", "Rustic", "dirt_path"),
-                null,
-                true
-        );
+        var personalTask = PathBuildTask.builder(java.util.UUID.randomUUID())
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.PROXIMITY)
+                .preset(makePreset("my_road", "My Road", "cobblestone"))
+                .allowPaletteBlockMatch(false)
+                .build();
+        var serverTask = PathBuildTask.builder(java.util.UUID.randomUUID())
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.PROXIMITY)
+                .preset(makePreset("rustic_dirt_path", "Rustic", "dirt_path"))
+                .allowPaletteBlockMatch(true)
+                .build();
 
         assertThat(personalTask.isPersonalPreset()).isTrue();
         assertThat(serverTask.isPersonalPreset()).isFalse();
