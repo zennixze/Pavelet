@@ -14,7 +14,7 @@
 
 <br />
 
-<img width="800" height="450" alt="Plotting waypoints, previewing 3D block holograms, and building a winding path with Pavelet" src="https://github.com/user-attachments/assets/71762481-90aa-43a6-a7e0-697fd43f4b98" />
+<img width="800" height="450" alt="Plotting waypoints, previewing 3D block holograms, and building a winding path with Pavelet" src="https://raw.githubusercontent.com/zennixze/Pavelet/assets/pavelet-hero.webp" />
 
 *Plot waypoints, preview textured 3D holograms, and build winding paths.*
 
@@ -43,7 +43,7 @@ Pavelet lets you lay curved roads and trails without placing every block by hand
 
 <div align="center">
 
-<img width="800" height="450" alt="Progressive Survival mode path building with Pavelet's live 3D build guide" src="https://github.com/user-attachments/assets/15c0e381-736b-4b48-a918-2727b48beede" />
+<img width="800" height="450" alt="Progressive Survival mode path building with Pavelet's live 3D build guide" src="https://raw.githubusercontent.com/zennixze/Pavelet/assets/pavelet-survival.webp" />
 
 *Fair Survival mode: walk along the 3D build guide while Pavelet places blocks progressively and deducts materials one by one.*
 
