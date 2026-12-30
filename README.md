@@ -23,8 +23,6 @@
 
 Pavelet is a Minecraft Fabric mod that works as a path generator and road builder for laying natural, curved trails without placing every block by hand. Hold a wooden shovel to plot waypoints, check the live 3D block preview, and blend dirt, gravel, stone, sand, podzol, or snow into the surrounding terrain.
 
----
-
 ## Features
 
 - **Vanilla-Friendly Tool**: Uses a standard vanilla tool (Wooden Shovel by default) that you toggle ON or OFF whenever you want, without adding custom mod items. Rebind to any item with `/pavelet tool`.
@@ -50,8 +48,6 @@ Pavelet is a Minecraft Fabric mod that works as a path generator and road builde
 
 </div>
 
----
-
 ## Download & Installation
 
 Download the latest release from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/pavelet) or [GitHub Releases](https://github.com/zennixze/Pavelet/releases).
@@ -60,16 +56,12 @@ Download the latest release from [CurseForge](https://www.curseforge.com/minecra
 2. Put the downloaded `pavelet-*.jar` file into your `mods/` folder.
 3. Launch the game or server. Installing Pavelet on both sides enables all features. Client-only installs run in Blueprint Mode on vanilla servers, and server-only installs still work for vanilla clients with tools and commands.
 
----
-
 ## Quick Start
 
 1. Hold a **Wooden Shovel** (hovering it shows Pavelet's status and shortcuts) and press **Shift + Left Click** (or run `/pavelet`) to enable Pavelet.
 2. **Right Click** along the ground to place 2 or more waypoints.
 3. Use **Shift + Mouse Wheel** to switch road presets (*Rustic Dirt Path*, *Stone & Cobble Road*, *Gravel Trail*, *Desert Sandstone Path*, *Taiga Forest Trail*, *Snowy Frost Path*, or your own) and **R + Mouse Wheel** to adjust path width (1 to 5). Press **K** or run `/pvl menu` anytime to open settings, or `/pvl help` for a quick guide.
 4. Press **Shift + Right Click** on the ground twice within 3 seconds to confirm and start auto-building (2-step confirmation can be turned off under *Visual & Controls*), or once to lock or unlock the Blueprint stencil on vanilla and blueprint-only servers.
-
----
 
 ## Controls & Shortcuts
 
@@ -90,8 +82,6 @@ When holding your bound tool with Pavelet enabled:
 | **Adjust Width** | Change path radius (1 to 5) | **R + Mouse Wheel** / `Increase/Decrease Radius` keybinds |
 
 All 10 keybinds can be customized in Minecraft's Controls menu under **Pavelet** (or via **Configure Key Binds...** in the **Visual & Controls** tab).
-
----
 
 ## Commands (`/pavelet` or `/pvl`)
 
@@ -115,8 +105,6 @@ All 10 keybinds can be customized in Minecraft's Controls menu under **Pavelet**
 | `/pavelet reload` | Reload config and presets and sync connected clients *(Admin / OP 2+, console-capable)* |
 
 On vanilla or non-Pavelet servers, Blueprint Mode handles `/pvl` (`toggle`, `on`, `off`, `preset`, `radius`, `tool`, `undo`, `redo`, `clear`, `status`, `config`, `help`, and `menu`) locally on the client without sending packets to the server.
-
----
 
 ## Custom Presets
 
@@ -149,8 +137,6 @@ You can create, copy, edit, or reset presets directly in-game by pressing **K** 
 
 Palette zones control where each block appears across the width of the path: `core` (center), `edge` (shoulders), `border` (outer rim), and `any` (everywhere).
 
----
-
 ## Server Administration & Compatibility
 
 - **Server Settings (`config/pavelet.json`)**: Customize Survival material and durability rules, proximity build speed and reach, path length limits, `allowSurvivalAutoBuild` (turn OFF to keep synced presets and co-op previews while limiting Survival players to manual Blueprint mode), and `allowCustomPlayerPresets` (controls whether players can use personal client presets for server builds). Remote servers sync their rules automatically and lock server-only settings and server presets in the client GUI.
@@ -158,8 +144,6 @@ Palette zones control where each block appears across the width of the path: `co
 - **Safety & Protection**: Respects vanilla spawn protection, blocks Spectator mode everywhere (and Adventure mode on servers), and exposes `PaveletBlockEditCallback` for land-claim mod integrations.
 - **Vanilla Clients**: Players without the mod installed can join a Pavelet server safely and build paths using their bound tool and commands.
 - **Languages**: Available in English (`en_us`) and Indonesian (`id_id`).
-
----
 
 ## FAQ
 
@@ -175,8 +159,6 @@ Yes. The default **Textured** preview renders your active resource pack and biom
 **How does Survival mode stay fair?**
 Pavelet checks your inventory, Shulker Boxes, and Bundles upfront, then places blocks progressively as you walk nearby. It deducts one item per placed block, consumes normal tool durability, and pauses automatically if you run out of materials.
 
----
-
 ## Requirements
 
 - **Minecraft**: `26.2`
@@ -184,8 +166,6 @@ Pavelet checks your inventory, Shulker Boxes, and Bundles upfront, then places b
 - **Fabric API**: For Minecraft 26.2
 - **Java**: `25` or higher
 - **Optional**: [Mod Menu](https://modrinth.com/mod/modmenu) (adds Title Screen config access; the in-game menu also works via `K` or `/pvl menu` without it) and Fabric Permissions API
-
----
 
 ## Building from Source
 
@@ -203,15 +183,11 @@ cd Pavelet
 ./gradlew runClientGameTest
 ```
 
----
-
 ## Community & Support
 
 - **Bug reports & feature requests:** [GitHub Issues](https://github.com/zennixze/Pavelet/issues)
 - **Questions & custom preset sharing:** [GitHub Discussions](https://github.com/zennixze/Pavelet/discussions)
 - **Donations:** Pavelet is free and open source. If you find it useful, you can support development on [Ko-fi](https://ko-fi.com/zennixze).
-
----
 
 ## License
 
