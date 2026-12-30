@@ -8,6 +8,7 @@
 [![License: LGPL-3.0](https://img.shields.io/badge/License-LGPL--3.0-blue.svg)](COPYING.LESSER)
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62B47A.svg)](https://www.minecraft.net/)
 [![Mod Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4.svg)](https://fabricmc.net/)
+[![CurseForge Downloads](https://img.shields.io/curseforge/dt/1918851?logo=curseforge&label=CurseForge&color=F16436)](https://www.curseforge.com/minecraft/mc-mods/pavelet)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/zennixze)
 
 **Build natural, winding paths and roads with vanilla tools, smooth waypoint curves, and live 3D previews.**
