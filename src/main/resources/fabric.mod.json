@@ -3,7 +3,7 @@
   "id": "pavelet",
   "version": "${version}",
   "name": "Pavelet",
-  "description": "Build natural, winding paths and roads with vanilla tools, smooth waypoint curves, and live 3D previews.",
+  "description": "Build natural, curved roads and trails. Plot waypoints with a wooden shovel, preview in 3D, and lay paths in Survival or Blueprint Mode.",
   "authors": [
     "Zennixze"
   ],

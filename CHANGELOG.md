@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Mod Description**: Updated the mod metadata description in `fabric.mod.json` to match the Modrinth, CurseForge, and README tagline.
+
 ## [1.0.0+26.2] - 2026-12-30
 
 First stable release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=0.19.3`, Fabric API, Java 25+), completing English and Indonesian message localization alongside Java 25 Mixin updates and codebase cleanup.

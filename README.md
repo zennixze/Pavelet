@@ -11,7 +11,7 @@
 [![CurseForge Downloads](https://img.shields.io/curseforge/dt/1918851?logo=curseforge&label=CurseForge&color=F16436)](https://www.curseforge.com/minecraft/mc-mods/pavelet)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/zennixze)
 
-**Build natural, winding paths and roads with vanilla tools, smooth waypoint curves, and live 3D previews.**
+**Build natural, curved roads and trails. Plot waypoints with a wooden shovel, preview in 3D, and lay paths in Survival or Blueprint Mode.**
 
 <br />
 
