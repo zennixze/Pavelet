@@ -21,7 +21,7 @@
 
 </div>
 
-Pavelet lets you lay curved roads and trails without placing every block by hand. Hold a wooden shovel to plot waypoints, check the live 3D block preview, and blend dirt, gravel, stone, sand, podzol, or snow into the surrounding terrain.
+Pavelet is a Minecraft Fabric mod that works as a path generator and road builder for laying natural, curved trails without placing every block by hand. Hold a wooden shovel to plot waypoints, check the live 3D block preview, and blend dirt, gravel, stone, sand, podzol, or snow into the surrounding terrain.
 
 ---
 
@@ -49,6 +49,16 @@ Pavelet lets you lay curved roads and trails without placing every block by hand
 *Fair Survival mode: walk along the 3D build guide while Pavelet places blocks progressively and deducts materials one by one.*
 
 </div>
+
+---
+
+## Download & Installation
+
+Download the latest release from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/pavelet) or [GitHub Releases](https://github.com/zennixze/Pavelet/releases).
+
+1. Install **Fabric Loader** and **Fabric API** for your game version.
+2. Put the downloaded `pavelet-*.jar` file into your `mods/` folder.
+3. Launch the game or server. Installing Pavelet on both sides enables all features. Client-only installs run in Blueprint Mode on vanilla servers, and server-only installs still work for vanilla clients with tools and commands.
 
 ---
 
@@ -151,6 +161,22 @@ Palette zones control where each block appears across the width of the path: `co
 
 ---
 
+## FAQ
+
+**Does Pavelet work on vanilla servers?**
+Yes. On unmodded servers, Pavelet runs in client-side Blueprint Mode with local `/pvl` commands that send zero packets to the server. Lock a stencil with `Shift + Right Click` and place blocks by hand using hotbar slot hints.
+
+**Do I need Mod Menu installed?**
+No. Press **K** or run `/pvl menu` anywhere in-game to open the configuration and preset editor. Mod Menu is optional and only adds access from the Title Screen.
+
+**Does it work with shaders and resource packs?**
+Yes. The default **Textured** preview renders your active resource pack and biome colors, and **Tinted** uses flat translucent boxes meant for shaderpacks.
+
+**How does Survival mode stay fair?**
+Pavelet checks your inventory, Shulker Boxes, and Bundles upfront, then places blocks progressively as you walk nearby. It deducts one item per placed block, consumes normal tool durability, and pauses automatically if you run out of materials.
+
+---
+
 ## Requirements
 
 - **Minecraft**: `26.2`
@@ -179,9 +205,11 @@ cd Pavelet
 
 ---
 
-## Support
+## Community & Support
 
-Pavelet is free and open-source. If you find it useful, you can support development on [Ko-fi](https://ko-fi.com/zennixze).
+- **Bug reports & feature requests:** [GitHub Issues](https://github.com/zennixze/Pavelet/issues)
+- **Questions & custom preset sharing:** [GitHub Discussions](https://github.com/zennixze/Pavelet/discussions)
+- **Donations:** Pavelet is free and open source. If you find it useful, you can support development on [Ko-fi](https://ko-fi.com/zennixze).
 
 ---
 
