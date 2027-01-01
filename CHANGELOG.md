@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.1] - 2027-01-02
+
+Multi-version Fabric release supporting **Minecraft 26.1 (`26.1` to `26.1.2`), 26.2, 26.3, and 26.4 (`26.4` to `26.4.1`)** from a single Stonecutter codebase (Java 25+, Fabric Loader `>=0.19.3` on `26.1` to `26.3` and `>=0.20.1` on `26.4`), along with highest-durability tool selection and pause/auto-resume when tools run out or are dropped.
+
 ### Added
 - **Multi-Version Support (Minecraft 26.1 to 26.4.1)**: Migrated the build pipeline to Stonecutter and added full compatibility across Minecraft `26.1` (`26.1`, `26.1.1`, `26.1.2`), `26.2`, `26.3`, and `26.4` (`26.4`, `26.4.1`), including client rendering, GUI screens, keybindings, commands, inventory helpers, and automated test suites.
 - **Unified Multi-Version Release Pipeline**: Updated release workflows to test, build, and publish all four version JARs (`+26.1.x`, `+26.2`, `+26.3`, `+26.4.x`) from a single release tag, with optional automated store publishing wired for CurseForge and Modrinth.
@@ -88,7 +92,8 @@ Initial public beta release of Pavelet for **Minecraft 26.2** (Fabric Loader `>=
 - **Native 4-Tab In-Game GUI & Block Picker**: Mod Menu configuration screen (`Path Presets`, `Visual & Controls`, `Gameplay & Server Defaults`, `Materials`) with in-memory drafts (`Save & Apply` / `Cancel`), 4 built-in presets, a searchable 36-slot visual Block Picker, and remote-server read-only locks.
 - **Server Administration, Permissions & Localization**: `config/pavelet.json`, `/pavelet reload`, optional Fabric Permissions API (`pavelet.use`, `pavelet.waypoint.use`, `pavelet.admin`), `PaveletBlockEditCallback` API for land-claim mods, and English (`en_us`) + Indonesian (`id_id`) translations.
 
-[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.0+26.2...HEAD
+[Unreleased]: https://github.com/zennixze/Pavelet/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/zennixze/Pavelet/compare/v1.0.0+26.2...v1.0.1
 [1.0.0+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.4+26.2...v1.0.0+26.2
 [1.0.0-beta.4+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.3+26.2...v1.0.0-beta.4+26.2
 [1.0.0-beta.3+26.2]: https://github.com/zennixze/Pavelet/compare/v1.0.0-beta.2+26.2...v1.0.0-beta.3+26.2

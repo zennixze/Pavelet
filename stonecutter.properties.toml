@@ -1,7 +1,7 @@
 mod.id = "pavelet"
 mod.name = "Pavelet"
 mod.group = "com.pavelet"
-mod.version = "1.0.0"
+mod.version = "1.0.1"
 
 publish.curseforge_id = "1918851"
 publish.curseforge_slug = "pavelet"
