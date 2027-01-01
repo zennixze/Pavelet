@@ -2,6 +2,7 @@ package com.pavelet.gametest;
 
 import com.pavelet.client.gui.BlockPickerScreen;
 import com.pavelet.client.gui.PaveletPresetScreen;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PathPresetManager;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -126,7 +127,7 @@ public final class GuiClientGameTests {
         // 2. + New custom preset -> rename, adjust jitter, cycle replaceable Tag
         clickButtonExact(context, "+ New");
         context.runOnClient(client -> {
-            Screen screen = client.gui.screen();
+            Screen screen = ClientCompat.getScreen(client);
             List<EditBox> boxes = getEditBoxes(screen);
             assertTrue(!boxes.isEmpty(), "Preset editor must contain Name EditBox");
             boxes.get(0).setValue("Taman Kota");
@@ -135,11 +136,11 @@ public final class GuiClientGameTests {
         setSliderFraction(context, "Jitter:", 0.35);
 
         String groundBefore = context.computeOnClient(client ->
-                stripFormatting(findButton(client.gui.screen(), s -> s.startsWith("Ground:")).getMessage().getString()));
+                stripFormatting(findButton(ClientCompat.getScreen(client), s -> s.startsWith("Ground:")).getMessage().getString()));
         assertEquals("Ground: Natural", groundBefore, "New preset must default to Ground: Natural");
         clickButtonContaining(context, "Ground:");
         String groundAfter = context.computeOnClient(client ->
-                stripFormatting(findButton(client.gui.screen(), s -> s.startsWith("Ground:")).getMessage().getString()));
+                stripFormatting(findButton(ClientCompat.getScreen(client), s -> s.startsWith("Ground:")).getMessage().getString()));
         assertEquals("Ground: Soils", groundAfter, "Clicking Ground button must cycle to Ground: Soils");
 
         // 3. Open BlockPickerScreen via Pick button -> verify 9x4 grid (36 slots), search "granite", survival-safe filter
@@ -158,7 +159,7 @@ public final class GuiClientGameTests {
 
         // Filter for "granite" via real EditBox responder & capture screenshot
         context.runOnClient(client -> {
-            Screen screen = client.gui.screen();
+            Screen screen = ClientCompat.getScreen(client);
             List<EditBox> boxes = getEditBoxes(screen);
             assertTrue(!boxes.isEmpty(), "BlockPickerScreen must have a search EditBox");
             boxes.get(0).setValue("granite");
@@ -307,7 +308,7 @@ public final class GuiClientGameTests {
         };
         for (String blockId : extraBlocks) {
             context.runOnClient(client -> {
-                Screen screen = client.gui.screen();
+                Screen screen = ClientCompat.getScreen(client);
                 List<EditBox> boxes = getEditBoxes(screen);
                 assertTrue(!boxes.isEmpty(), "Presets tab must contain New Block EditBox");
                 // Last EditBox on screen is newBlockInput
@@ -318,8 +319,8 @@ public final class GuiClientGameTests {
         }
 
         // Verify BOTH left (preset list) and right (palette table) pagination buttons ▲ & ▼ exist
-        int downCount = context.computeOnClient(c -> findButtonsExactSortedByX(c.gui.screen(), "▼").size());
-        int upCount = context.computeOnClient(c -> findButtonsExactSortedByX(c.gui.screen(), "▲").size());
+        int downCount = context.computeOnClient(c -> findButtonsExactSortedByX(ClientCompat.getScreen(c), "▼").size());
+        int upCount = context.computeOnClient(c -> findButtonsExactSortedByX(ClientCompat.getScreen(c), "▲").size());
         assertEquals(2, downCount, "Both left preset list and right palette table must render ▼ pagination buttons");
         assertEquals(2, upCount, "Both left preset list and right palette table must render ▲ pagination buttons");
 
@@ -344,7 +345,7 @@ public final class GuiClientGameTests {
 
     private static int[] readPaginationOffsets(ClientGameTestContext context) {
         return context.computeOnClient(client -> {
-            Screen screen = client.gui.screen();
+            Screen screen = ClientCompat.getScreen(client);
             assertTrue(screen instanceof PaveletPresetScreen, "Expected PaveletPresetScreen");
             try {
                 var presetField = PaveletPresetScreen.class.getDeclaredField("presetPageOffset");

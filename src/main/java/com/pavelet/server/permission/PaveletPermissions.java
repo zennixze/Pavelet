@@ -1,5 +1,9 @@
 package com.pavelet.server.permission;
 
+//? if >=26.4 {
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+//?}
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.permissions.Permission;
@@ -11,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.function.Predicate;
 
 /**
  * Centralized permission node definitions and permission resolution helpers for Pavelet.
@@ -65,6 +70,79 @@ public final class PaveletPermissions {
     }
 
     /**
+     * Converts a dotted permission node string (e.g. {@code pavelet.admin}) into a namespaced {@link Identifier}.
+     */
+    public static Identifier toPermissionId(String permissionNode) {
+        return Identifier.tryParse(permissionNode.contains(":") ? permissionNode : "pavelet:" + permissionNode.replace('.', '_'));
+    }
+
+    /**
+     * Builds a Brigadier {@code .requires(...)} predicate compatible with Minecraft 26.4's CommandBox validation
+     * as well as 26.1–26.3 command registration.
+     */
+    public static Predicate<CommandSourceStack> commandRequirement(String permissionNode, int fallbackOpLevel) {
+        //? if >=26.4 {
+        Identifier permId = toPermissionId(permissionNode);
+        if (SOURCE_CHECK_HANDLE == null && permId != null) {
+            if (fallbackOpLevel <= 0) {
+                return PermissionPredicates.require(permId, true);
+            }
+            return PermissionPredicates.require(permId, toPermissionLevel(fallbackOpLevel));
+        }
+        return PermissionPredicates.custom(ctx -> {
+            CommandSourceStack src = ctx.get(PermissionContext.COMMAND_SOURCE_STACK);
+            if (src != null) {
+                return check(src, permissionNode, fallbackOpLevel);
+            }
+            return checkContextNode(ctx, permissionNode, fallbackOpLevel);
+        }, fallbackOpLevel <= 0);
+        //?} else {
+        /*return source -> check(source, permissionNode, fallbackOpLevel);
+        *///?}
+    }
+
+    /**
+     * Builds a Brigadier {@code .requires(...)} predicate satisfied when any of the provided permission nodes pass.
+     */
+    public static Predicate<CommandSourceStack> anyCommandRequirement(
+            String firstNode, int firstFallbackOp,
+            String secondNode, int secondFallbackOp,
+            String thirdNode, int thirdFallbackOp
+    ) {
+        //? if >=26.4 {
+        boolean defaultAllowed = firstFallbackOp <= 0 || secondFallbackOp <= 0
+                || (thirdNode != null && thirdFallbackOp <= 0);
+        return PermissionPredicates.custom(ctx -> {
+            CommandSourceStack src = ctx.get(PermissionContext.COMMAND_SOURCE_STACK);
+            if (src != null) {
+                return check(src, firstNode, firstFallbackOp)
+                        || check(src, secondNode, secondFallbackOp)
+                        || (thirdNode != null && check(src, thirdNode, thirdFallbackOp));
+            }
+            return checkContextNode(ctx, firstNode, firstFallbackOp)
+                    || checkContextNode(ctx, secondNode, secondFallbackOp)
+                    || (thirdNode != null && checkContextNode(ctx, thirdNode, thirdFallbackOp));
+        }, defaultAllowed);
+        //?} else {
+        /*return source -> check(source, firstNode, firstFallbackOp)
+                || check(source, secondNode, secondFallbackOp)
+                || (thirdNode != null && check(source, thirdNode, thirdFallbackOp));
+        *///?}
+    }
+
+    //? if >=26.4 {
+    private static boolean checkContextNode(PermissionContext ctx, String node, int fallbackOpLevel) {
+        Identifier permId = toPermissionId(node);
+        if (permId == null) {
+            return fallbackOpLevel <= 0;
+        }
+        return fallbackOpLevel <= 0
+                ? ctx.checkPermission(permId, true)
+                : ctx.checkPermission(permId, toPermissionLevel(fallbackOpLevel));
+    }
+    //?}
+
+    /**
      * Checks if the given command source possesses the requested permission node.
      *
      * @param source command source stack
@@ -87,7 +165,7 @@ public final class PaveletPermissions {
 
         try {
             PermissionLevel requiredLevel = toPermissionLevel(fallbackOpLevel);
-            Identifier permId = Identifier.tryParse(permissionNode.contains(":") ? permissionNode : "pavelet:" + permissionNode.replace('.', '_'));
+            Identifier permId = toPermissionId(permissionNode);
             if (permId != null) {
                 return source.checkPermission(permId, requiredLevel);
             }
@@ -141,7 +219,7 @@ public final class PaveletPermissions {
 
         try {
             PermissionLevel requiredLevel = toPermissionLevel(fallbackOpLevel);
-            Identifier permId = Identifier.tryParse(permissionNode.contains(":") ? permissionNode : "pavelet:" + permissionNode.replace('.', '_'));
+            Identifier permId = toPermissionId(permissionNode);
             if (permId != null) {
                 return player.checkPermission(permId, requiredLevel);
             }

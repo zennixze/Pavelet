@@ -5,6 +5,7 @@ import com.pavelet.client.gui.PaveletPresetScreen;
 import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PaletteEntry;
@@ -14,7 +15,6 @@ import com.pavelet.data.preset.PlacementZone;
 import com.pavelet.data.preset.PresetDiskIO;
 import com.pavelet.server.history.CreativePathHistoryManager;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -69,7 +69,7 @@ public final class DedicatedServerClientGameTests {
 
         try (TestDedicatedServerContext server = context.worldBuilder().createServer(serverProps)) {
             // Connection #1: Remote GUI Lock + Console reload/defaultTool/non-OP/fallback + Spawn Protection & Unloaded Chunk
-            try (TestDedicatedServerConnection conn = server.connect()) {
+            try (TestConnectionHandle conn = TestConnectionHandle.connectDedicated(context, server)) {
                 conn.waitForChunksDownload();
                 syncPackets(conn);
                 context.waitTicks(3);
@@ -102,7 +102,7 @@ public final class DedicatedServerClientGameTests {
                     "Disconnecting from dedicated server must clear client waypoint session");
 
             // Connection #2 (M-03): Reconnect and assert SyncPlayerDataPayload restores preset & radius
-            try (TestDedicatedServerConnection conn2 = server.connect()) {
+            try (TestConnectionHandle conn2 = TestConnectionHandle.connectDedicated(context, server)) {
                 conn2.waitForChunksDownload();
                 syncPackets(conn2);
                 context.waitTicks(3);
@@ -121,7 +121,7 @@ public final class DedicatedServerClientGameTests {
     private static void verifyRemoteGuiLocksAndSelectPreset(
             ClientGameTestContext context,
             TestDedicatedServerContext server,
-            TestDedicatedServerConnection conn
+            TestConnectionHandle conn
     ) {
         LOGGER.info("[Pavelet GameTest] M-04: Verifying Remote Server read-only locks & Personal Custom Presets");
 
@@ -148,7 +148,7 @@ public final class DedicatedServerClientGameTests {
         assertTrue(isSliderActive(context, "Jitter:"), "Personal preset Jitter slider must be editable");
         assertTrue(isButtonActive(context, "Delete"), "Personal preset Delete button must be active");
         context.runOnClient(client -> {
-            Screen screen = client.gui.screen();
+            Screen screen = ClientCompat.getScreen(client);
             List<EditBox> boxes = getEditBoxes(screen);
             assertTrue(!boxes.isEmpty(), "Presets tab must contain New Block EditBox");
             boxes.get(boxes.size() - 1).setValue("minecraft:deepslate_bricks");
@@ -304,7 +304,7 @@ public final class DedicatedServerClientGameTests {
     private static void verifyConsoleReloadNonOpAndFallback(
             ClientGameTestContext context,
             TestDedicatedServerContext server,
-            TestDedicatedServerConnection conn
+            TestConnectionHandle conn
     ) {
         LOGGER.info("[Pavelet GameTest] M-07: Verifying console reload, defaultTool, non-OP rejection & deleted preset fallback");
         int groundY = server.computeOnServer(s -> conn.getServerPlayer().blockPosition().below().getY());
@@ -401,7 +401,7 @@ public final class DedicatedServerClientGameTests {
     private static void verifySpawnProtectionAndUnloadedChunkUndo(
             ClientGameTestContext context,
             TestDedicatedServerContext server,
-            TestDedicatedServerConnection conn
+            TestConnectionHandle conn
     ) {
         LOGGER.info("[Pavelet GameTest] M-08: Verifying Spawn Protection skip & Unloaded Chunk All-or-Nothing Undo");
 
@@ -480,7 +480,7 @@ public final class DedicatedServerClientGameTests {
         // Teleport 700 blocks further away so the path chunk genuinely unloads on the server
         BlockPos pathCheckPos = new BlockPos(farX + 5, spawnY, farZ);
         teleportPlayerAndAim(context, server, conn, farX + 700.5, spawnY + 2, farZ + 700.5, null);
-        server.waitFor(mcServer -> !mcServer.overworld().hasChunkAt(pathCheckPos), 400);
+        waitForServerCondition(context, server, mcServer -> !mcServer.overworld().hasChunkAt(pathCheckPos), 400);
         assertFalse(server.computeOnServer(s -> s.overworld().hasChunkAt(pathCheckPos)),
                 "Path chunk must be unloaded after teleporting 700 blocks away");
 

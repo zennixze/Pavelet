@@ -5,6 +5,7 @@ import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.BlueprintProgressTracker;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
@@ -53,7 +54,7 @@ public final class ScrollInputHandler {
             verticalScroll = -verticalScroll;
         }
 
-        boolean screenOpen = client.gui != null && (client.gui.screen() != null || client.gui.overlay() != null);
+        boolean screenOpen = ClientCompat.hasScreenOrOverlay(client);
         boolean shiftDown = client.hasShiftDown();
         boolean radiusModifier = PaveletKeyBindings.KEY_MODIFIER_RADIUS != null && PaveletKeyBindings.KEY_MODIFIER_RADIUS.isDown();
         boolean holdingTool = isHoldingPathTool(client.player);

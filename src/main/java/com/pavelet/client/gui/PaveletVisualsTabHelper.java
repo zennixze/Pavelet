@@ -1,5 +1,6 @@
 package com.pavelet.client.gui;
 
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -158,8 +159,8 @@ public final class PaveletVisualsTabHelper {
         y += 21;
         screen.addRenderableWidgetHelper(Button.builder(
                 Component.translatableWithFallback("pavelet.config.configureKeyBinds", "Configure Key Binds..."), b -> {
-            if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
-                screen.getMinecraftInstance().gui.setScreen(new KeyBindsScreen(screen, screen.getMinecraftInstance().options));
+            if (screen.getMinecraftInstance() != null) {
+                ClientCompat.setScreen(screen.getMinecraftInstance(), new KeyBindsScreen(screen, screen.getMinecraftInstance().options));
             }
         }).tooltip(Tooltip.create(Component.translatableWithFallback("pavelet.config.configureKeyBinds.desc",
                         "Open Minecraft Controls & Key Binds menu to customize all Pavelet shortcut keys.")))

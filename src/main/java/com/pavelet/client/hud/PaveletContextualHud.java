@@ -5,6 +5,7 @@ import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
@@ -75,7 +76,7 @@ public final class PaveletContextualHud {
     private static void sendInternalOverlay(Minecraft client, Component message) {
         internalHudUpdate = true;
         try {
-            client.gui.hud.setOverlayMessage(message, false);
+            ClientCompat.setOverlayMessage(client, message, false);
         } finally {
             internalHudUpdate = false;
         }

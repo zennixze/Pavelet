@@ -3,6 +3,7 @@ package com.pavelet.client;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
+import com.pavelet.TestCompat;
 import com.pavelet.client.command.PaveletClientCommand;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.SharedConstants;
@@ -128,7 +129,8 @@ class PaveletClientCommandTest {
                 .isEmpty();
 
         // Verify /pvl tool suggestions include hand, reset, and item IDs
-        var toolSuggestions = dispatcher.getCompletionSuggestions(dispatcher.parse("pvl tool ", null)).join();
+        var toolSuggestions = dispatcher.getCompletionSuggestions(
+                dispatcher.parse("pvl tool ", TestCompat.createClientCommandSource())).join();
         var suggestedTexts = toolSuggestions.getList().stream().map(Suggestion::getText).toList();
         assertThat(suggestedTexts).contains("hand", "reset", "minecraft:wooden_shovel");
     }

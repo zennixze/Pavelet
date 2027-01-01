@@ -1,5 +1,6 @@
 package com.pavelet.economy;
 
+import com.pavelet.compat.CommonCompat;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
@@ -107,7 +108,7 @@ public final class ContainerDepositHelper {
         // 1. Shulker Box / Container Item (DataComponents.CONTAINER)
         ItemContainerContents containerContents = containerStack.get(DataComponents.CONTAINER);
         if (containerContents != null) {
-            int slotCount = Math.max(27, (int) containerContents.allItemsCopyStream().count());
+            int slotCount = CommonCompat.getContainerSlotCount(containerContents, 27);
             NonNullList<ItemStack> items = NonNullList.withSize(slotCount, ItemStack.EMPTY);
             containerContents.copyInto(items);
             boolean changed = false;
@@ -327,7 +328,7 @@ public final class ContainerDepositHelper {
                 ItemStack stack = new ItemStack(item, stackSize);
                 if (!player.getInventory().add(stack)) {
                     // Drop any remaining overflow at the player's location
-                    player.drop(stack, false);
+                    CommonCompat.dropOverflowStack(player, stack);
                 }
                 remaining -= stackSize;
             }

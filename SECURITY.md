@@ -4,7 +4,7 @@
 
 | Version | Minecraft | Supported |
 | :--- | :--- | :--- |
-| `1.0.x` | `26.2` | ✅ |
+| `1.0.x` | `26.1` (`26.1`-`26.1.2`), `26.2`, `26.3`, `26.4` (`26.4`-`26.4.1`) | ✅ |
 
 ## Reporting a Vulnerability or Server Exploit
 

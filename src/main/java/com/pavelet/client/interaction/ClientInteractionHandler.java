@@ -6,6 +6,7 @@ import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.client.session.ClientActiveBuildState;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPresetManager;
@@ -341,7 +342,7 @@ public final class ClientInteractionHandler {
                     }
                 }
             }
-            localPlayer.swing(hand);
+            ClientCompat.swingHand(localPlayer, hand);
             // Return FAIL (consumesAction=false) so Fabric cancels vanilla shovel flattening WITHOUT sending
             // a duplicate ServerboundUseItemOnPacket (prevents duplicate ADD -> TOO_CLOSE and vanilla grass flattening)
             return InteractionResult.FAIL;
@@ -391,7 +392,7 @@ public final class ClientInteractionHandler {
                 ClientPlayNetworking.send(WaypointActionPayload.add(targetPos));
             }
             PaveletHudOverlay.showWaypointAdded(localPlayer, targetPos, session.size());
-            localPlayer.swing(hand);
+            ClientCompat.swingHand(localPlayer, hand);
         }
 
         // Return FAIL (consumesAction=false) so Minecraft stops startUseItem() without sending ServerboundUseItemOnPacket

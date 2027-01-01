@@ -1,5 +1,6 @@
 package com.pavelet.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.pavelet.client.gui.PaveletPresetScreen;
 import com.pavelet.client.interaction.BlueprintAutoPickHandler;
 import com.pavelet.client.network.PaveletServerState;
@@ -12,7 +13,6 @@ import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.core.BlockPos;
@@ -25,7 +25,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,7 +48,7 @@ public final class BlueprintAndLifecycleGameTests {
     public static void runBlueprintAndLifecycleSuites(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         LOGGER.info("[Pavelet GameTest] === Starting Session D: Visual Blueprint Mode ===");
@@ -70,7 +69,7 @@ public final class BlueprintAndLifecycleGameTests {
     private static void testVisualBlueprintAndAutoPick(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         prepareGrassArena(server, -10, 26, -10, 10, groundY);
@@ -134,7 +133,7 @@ public final class BlueprintAndLifecycleGameTests {
         sleepWallClock(450);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
         context.waitTicks(3);
         assertTrue(PaveletServerState.isStencilLocked(), "Shift+RMB must lock visual Blueprint stencil");
@@ -255,7 +254,7 @@ public final class BlueprintAndLifecycleGameTests {
         sleepWallClock(450);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
         context.waitTicks(3);
         assertFalse(PaveletServerState.isStencilLocked(), "Shift+RMB must unlock Blueprint stencil");
@@ -264,7 +263,7 @@ public final class BlueprintAndLifecycleGameTests {
         sleepWallClock(450);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
         context.waitTicks(3);
         assertTrue(PaveletServerState.isStencilLocked(), "Second Shift+RMB must re-lock Blueprint stencil");
@@ -313,7 +312,7 @@ public final class BlueprintAndLifecycleGameTests {
     private static void testTwoStepOverrideConfirmation(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         LOGGER.info("[Pavelet GameTest] S-13: Two-Step Override Confirmation");
@@ -391,7 +390,7 @@ public final class BlueprintAndLifecycleGameTests {
     private static void testDeathRespawnAndGamemodeGuards(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         LOGGER.info("[Pavelet GameTest] S-14: Death/Respawn cancellation & Spectator/Adventure guards");
@@ -531,7 +530,7 @@ public final class BlueprintAndLifecycleGameTests {
     private static void aimAtPlannedBlock(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             BlockPos targetPos
     ) {
         // Stand 1.5 blocks away on top of grass and look directly at targetPos center

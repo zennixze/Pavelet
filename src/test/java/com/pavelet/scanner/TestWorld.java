@@ -14,7 +14,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
+//? if <26.4 {
+/*import net.minecraft.world.level.biome.BiomeManager;
+*///?}
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -121,14 +123,18 @@ public class TestWorld implements LevelAccessor {
     @Override public ChunkAccess getChunk(int chunkX, int chunkZ, ChunkStatus targetStatus, boolean create) { return null; }
     @Override public BlockEntity getBlockEntity(BlockPos pos) { return null; }
     @Override public Holder<Biome> getBiome(BlockPos pos) { return null; }
-    @Override public Holder<Biome> getUncachedNoiseBiome(int quartX, int quartY, int quartZ) { return null; }
+    //? if >=26.4 {
+    @Override public Holder<Biome> getUncachedBiome(int quartX, int quartY, int quartZ) { return null; }
+    //?} else {
+    /*@Override public Holder<Biome> getUncachedNoiseBiome(int quartX, int quartY, int quartZ) { return null; }
+    @Override public BiomeManager getBiomeManager() { return null; }
+    *///?}
     @Override public boolean isClientSide() { return false; }
     @Override public int getSeaLevel() { return 63; }
     @Override public DimensionType dimensionType() { return null; }
     @Override public RegistryAccess registryAccess() { return null; }
     @Override public FeatureFlagSet enabledFeatures() { return FeatureFlagSet.of(); }
     @Override public WorldBorder getWorldBorder() { return null; }
-    @Override public BiomeManager getBiomeManager() { return null; }
     @Override public int getSkyDarken() { return 0; }
     @Override public EnvironmentAttributeReader environmentAttributes() { return null; }
     @Override public boolean isFluidAtPosition(BlockPos pos, Predicate<FluidState> predicate) { return predicate.test(getFluidState(pos)); }

@@ -1,17 +1,14 @@
 package com.pavelet.server;
 
+import com.pavelet.TestCompat;
 import com.pavelet.server.permission.PaveletPermissions;
 import net.minecraft.SharedConstants;
-import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec2;
-import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,29 +55,8 @@ class PaveletPermissionsTest {
     @Test
     @DisplayName("Validates fallback permission checks on CommandSourceStack")
     void testCommandSourceStackFallbackPermissions() {
-        CommandSourceStack allPermsSource = new CommandSourceStack(
-                CommandSource.NULL,
-                Vec3.ZERO,
-                Vec2.ZERO,
-                null,
-                PermissionSet.ALL_PERMISSIONS,
-                "Admin",
-                Component.literal("Admin"),
-                null,
-                null
-        );
-
-        CommandSourceStack noPermsSource = new CommandSourceStack(
-                CommandSource.NULL,
-                Vec3.ZERO,
-                Vec2.ZERO,
-                null,
-                PermissionSet.NO_PERMISSIONS,
-                "Player",
-                Component.literal("Player"),
-                null,
-                null
-        );
+        CommandSourceStack allPermsSource = TestCompat.createCommandSource(PermissionSet.ALL_PERMISSIONS, "Admin");
+        CommandSourceStack noPermsSource = TestCompat.createCommandSource(PermissionSet.NO_PERMISSIONS, "Player");
 
         assertThat(PaveletPermissions.check(allPermsSource, PaveletPermissions.PAVELET_USE, 0)).isTrue();
         assertThat(PaveletPermissions.check(allPermsSource, PaveletPermissions.PAVELET_USE)).isTrue();
@@ -100,17 +76,40 @@ class PaveletPermissionsTest {
         PermissionSet gmLevel = perm -> perm instanceof Permission.HasCommandLevel hcl
                 && !hcl.level().isEqualOrHigherThan(PermissionLevel.ADMINS);
 
-        CommandSourceStack op1Source = new CommandSourceStack(
-                CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, modOnly,
-                "Op1", Component.literal("Op1"), null, null
-        );
-        CommandSourceStack op2Source = new CommandSourceStack(
-                CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, gmLevel,
-                "Op2", Component.literal("Op2"), null, null
-        );
+        CommandSourceStack op1Source = TestCompat.createCommandSource(modOnly, "Op1");
+        CommandSourceStack op2Source = TestCompat.createCommandSource(gmLevel, "Op2");
 
         assertThat(PaveletPermissions.check(op1Source, PaveletPermissions.PAVELET_USE, 0)).isTrue();
         assertThat(PaveletPermissions.check(op1Source, PaveletPermissions.PAVELET_ADMIN, 2)).isFalse();
         assertThat(PaveletPermissions.check(op2Source, PaveletPermissions.PAVELET_ADMIN, 2)).isTrue();
+    }
+
+    @Test
+    @DisplayName("commandRequirement and anyCommandRequirement predicates honor OP fallback levels")
+    void testCommandRequirementPredicates() {
+        CommandSourceStack adminSource = TestCompat.createCommandSource(PermissionSet.ALL_PERMISSIONS, "Admin");
+        CommandSourceStack playerSource = TestCompat.createCommandSource(PermissionSet.NO_PERMISSIONS, "Player");
+
+        var useReq = PaveletPermissions.commandRequirement(PaveletPermissions.PAVELET_USE, 0);
+        var adminReq = PaveletPermissions.commandRequirement(PaveletPermissions.PAVELET_ADMIN, 2);
+        var rootReq = PaveletPermissions.anyCommandRequirement(
+                PaveletPermissions.PAVELET_USE, 0,
+                PaveletPermissions.PAVELET_WAYPOINT_USE, 0,
+                PaveletPermissions.PAVELET_ADMIN, 2
+        );
+        var adminOnlyAnyReq = PaveletPermissions.anyCommandRequirement(
+                PaveletPermissions.PAVELET_ADMIN, 2,
+                PaveletPermissions.PAVELET_ADMIN, 3,
+                null, 0
+        );
+
+        assertThat(useReq.test(adminSource)).isTrue();
+        assertThat(useReq.test(playerSource)).isTrue();
+        assertThat(adminReq.test(adminSource)).isTrue();
+        assertThat(adminReq.test(playerSource)).isFalse();
+        assertThat(rootReq.test(adminSource)).isTrue();
+        assertThat(rootReq.test(playerSource)).isTrue();
+        assertThat(adminOnlyAnyReq.test(adminSource)).isTrue();
+        assertThat(adminOnlyAnyReq.test(playerSource)).isFalse();
     }
 }

@@ -1,5 +1,6 @@
 package com.pavelet.client.hud;
 
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.util.PaveletMessages;
@@ -199,7 +200,7 @@ public final class PaveletHudOverlay {
         setNotificationExpiry(TEMPORARY_NOTIFICATION_DURATION_MS);
         if (player.level() != null && player.level().isClientSide()) {
             try {
-                Minecraft.getInstance().gui.hud.setOverlayMessage(message, false);
+                ClientCompat.setOverlayMessage(Minecraft.getInstance(), message, false);
             } catch (Throwable ignored) {
                 // Fallback when invoked outside client HUD bootstrap (e.g. unit tests)
                 player.sendSystemMessage(message);

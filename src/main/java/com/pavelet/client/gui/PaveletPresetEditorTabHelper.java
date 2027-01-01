@@ -2,6 +2,7 @@ package com.pavelet.client.gui;
 
 import com.pavelet.client.hud.PaveletHudOverlay;
 import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
@@ -370,9 +370,9 @@ public final class PaveletPresetEditorTabHelper {
 
         if (isBuiltin) {
             Button resetBtn = Button.builder(Component.translatableWithFallback("pavelet.gui.presets.btn.reset", "Reset"), b -> {
-                if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null && selectedPreset != null) {
+                if (screen.getMinecraftInstance() != null && selectedPreset != null) {
                     String displayName = PaveletHudOverlay.resolvePresetDisplayName(selectedPreset, selectedPreset.id());
-                    screen.getMinecraftInstance().gui.setScreen(new ConfirmScreen(
+                    ClientCompat.setScreen(screen.getMinecraftInstance(), new ConfirmScreen(
                             confirmed -> {
                                 if (confirmed) {
                                     PathPreset original = PresetDiskIO.loadSingleBuiltinPreset(selectedPreset.id());
@@ -383,9 +383,7 @@ public final class PaveletPresetEditorTabHelper {
                                         screen.loadSelectedPresetState();
                                     }
                                 }
-                                if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
-                                    screen.getMinecraftInstance().gui.setScreen(screen);
-                                }
+                                ClientCompat.setScreen(screen.getMinecraftInstance(), screen);
                             },
                             Component.translatableWithFallback("pavelet.gui.presets.reset_confirm.title", "Reset Built-in Preset"),
                             Component.translatableWithFallback("pavelet.gui.presets.reset_confirm.body", "Restore '%s' (%s) to its default settings?", displayName, selectedPreset.id().toString()),
@@ -416,9 +414,9 @@ public final class PaveletPresetEditorTabHelper {
                 deleteTooltip = Component.translatableWithFallback("pavelet.gui.presets.btn.delete.tooltip", "Delete this custom preset (applied on Save & Apply).");
             }
             Button deleteBtn = Button.builder(deleteLabel, b -> {
-                if (canDelete && screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
+                if (canDelete && screen.getMinecraftInstance() != null) {
                     PathPreset toDelete = screen.presets.get(screen.selectedIndex);
-                    screen.getMinecraftInstance().gui.setScreen(new ConfirmScreen(
+                    ClientCompat.setScreen(screen.getMinecraftInstance(), new ConfirmScreen(
                             confirmed -> {
                                 if (confirmed) {
                                     screen.presets.remove(screen.selectedIndex);
@@ -431,9 +429,7 @@ public final class PaveletPresetEditorTabHelper {
                                     screen.activePresetSelectionChanged = true;
                                     screen.loadSelectedPresetState();
                                 }
-                                if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
-                                    screen.getMinecraftInstance().gui.setScreen(screen);
-                                }
+                                ClientCompat.setScreen(screen.getMinecraftInstance(), screen);
                             },
                             Component.translatableWithFallback("pavelet.gui.presets.delete_confirm.title", "Delete Preset Confirmation"),
                             Component.translatableWithFallback("pavelet.gui.presets.delete_confirm.body", "Are you sure you want to delete '%s' (%s)?", toDelete.name(), toDelete.id().toString()),
@@ -638,8 +634,7 @@ public final class PaveletPresetEditorTabHelper {
                         screen.refreshScreen();
                     } else if (screen.getMinecraftInstance() != null) {
                         screen.newBlockInput.setTextColor(0xFFFF5555);
-                        screen.getMinecraftInstance().getSoundManager().play(
-                                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5F));
+                        ClientCompat.playUiSound(screen.getMinecraftInstance(), SoundEvents.NOTE_BLOCK_BASS, 0.5F);
                     }
                 }
             }).tooltip(Tooltip.create(readOnlySelected ? lockedFieldTooltip
@@ -654,8 +649,8 @@ public final class PaveletPresetEditorTabHelper {
                 if (screen.activePalette.size() >= PresetValidator.MAX_PALETTE_ENTRIES) {
                     return;
                 }
-                if (screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
-                    screen.getMinecraftInstance().gui.setScreen(new BlockPickerScreen(screen, pickedId -> {
+                if (screen.getMinecraftInstance() != null) {
+                    ClientCompat.setScreen(screen.getMinecraftInstance(), new BlockPickerScreen(screen, pickedId -> {
                         if (screen.activePalette.size() < PresetValidator.MAX_PALETTE_ENTRIES) {
                             screen.activePalette.add(new PaletteEntry(pickedId, 25.0, PlacementZone.EDGE));
                             screen.activePresetEdited = true;

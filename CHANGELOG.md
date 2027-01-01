@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Multi-Version Support (Minecraft 26.1 to 26.4.1)**: Migrated the build pipeline to Stonecutter and added full compatibility across Minecraft `26.1` (`26.1`, `26.1.1`, `26.1.2`), `26.2`, `26.3`, and `26.4` (`26.4`, `26.4.1`), including client rendering, GUI screens, keybindings, commands, inventory helpers, and automated test suites.
+- **Unified Multi-Version Release Pipeline**: Updated release workflows to test, build, and publish all four version JARs (`+26.1.x`, `+26.2`, `+26.3`, `+26.4.x`) from a single release tag, with optional automated store publishing wired for CurseForge and Modrinth.
+
 ### Changed
 - **Mod Description**: Updated the mod metadata description in `fabric.mod.json` to match the Modrinth, CurseForge, and README tagline.
 

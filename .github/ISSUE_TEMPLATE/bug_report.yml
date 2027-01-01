@@ -12,7 +12,7 @@ body:
     id: pavelet-version
     attributes:
       label: Pavelet Version
-      placeholder: e.g. 1.0.0+26.2
+      placeholder: e.g. 1.0.0+26.4.x
     validations:
       required: true
 
@@ -20,7 +20,7 @@ body:
     id: versions
     attributes:
       label: Minecraft, Fabric Loader & Fabric API Versions
-      placeholder: e.g. MC 26.2, Fabric Loader 0.19.3, Fabric API 0.157.0+26.2
+      placeholder: e.g. MC 26.4.1, Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1
     validations:
       required: true
 

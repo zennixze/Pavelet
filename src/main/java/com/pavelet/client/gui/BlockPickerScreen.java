@@ -1,9 +1,9 @@
 package com.pavelet.client.gui;
 
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.util.PaveletMessages;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -158,7 +158,11 @@ public class BlockPickerScreen extends Screen {
                     msgSupplier -> msgSupplier.get()
             ) {
                 @Override
-                protected void extractContents(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+                //? if >=26.4 {
+                protected void extractContents(GuiGraphicsExtractor extractor) {
+                //?} else {
+                /*protected void extractContents(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+                *///?}
                     int x = this.getX();
                     int y = this.getY();
                     extractor.fill(x, y, x + SLOT_SIZE, y + SLOT_SIZE, 0xAA0B111A);
@@ -196,9 +200,7 @@ public class BlockPickerScreen extends Screen {
     }
 
     private void selectBlock(Identifier blockId) {
-        if (this.minecraft != null) {
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        }
+        ClientCompat.playUiSound(this.minecraft, SoundEvents.UI_BUTTON_CLICK, 1.0F);
         if (this.onSelectBlock != null) this.onSelectBlock.accept(blockId);
         onClose();
     }
@@ -220,13 +222,15 @@ public class BlockPickerScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (this.minecraft != null && this.minecraft.gui != null) {
-            this.minecraft.gui.setScreen(this.parent);
-        }
+        ClientCompat.setScreen(this.minecraft, this.parent);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //? if >=26.4 {
+    public void extractRenderState(GuiGraphicsExtractor extractor) {
+    //?} else {
+    /*public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    *///?}
         int cardW = getCardWidth();
         int cardH = getCardHeight();
         int cardTop = getCardTop();
@@ -270,7 +274,11 @@ public class BlockPickerScreen extends Screen {
                 .append(PaveletMessages.styled(" (" + this.cachedFilteredBlocks.size() + ")", ChatFormatting.DARK_GRAY));
         extractor.centeredText(this.font, pageInfo, this.width / 2, navY + 5, 0xFFFFFFFF);
 
-        super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //? if >=26.4 {
+        super.extractRenderState(extractor);
+        //?} else {
+        /*super.extractRenderState(extractor, mouseX, mouseY, delta);
+        *///?}
     }
 
     @Override

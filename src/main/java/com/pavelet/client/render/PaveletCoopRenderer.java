@@ -1,5 +1,6 @@
 package com.pavelet.client.render;
 
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.math.CatmullRomSpline;
 import com.pavelet.core.math.Point3d;
@@ -129,11 +130,10 @@ public final class PaveletCoopRenderer {
         }
 
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.gameRenderer == null || client.gameRenderer.mainCamera() == null) {
+        Vec3 cameraPos = ClientCompat.getCameraPosition(client);
+        if (client.level == null || cameraPos == null) {
             return;
         }
-
-        Vec3 cameraPos = client.gameRenderer.mainCamera().position();
 
         for (CachedCoopEntry cached : activeCoopSessions.values()) {
             SyncCoopWaypointsPayload session = cached.payload();

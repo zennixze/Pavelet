@@ -6,7 +6,7 @@
 
 [![Build](https://github.com/zennixze/Pavelet/actions/workflows/build.yml/badge.svg)](https://github.com/zennixze/Pavelet/actions/workflows/build.yml)
 [![License: LGPL-3.0](https://img.shields.io/badge/License-LGPL--3.0-blue.svg)](COPYING.LESSER)
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62B47A.svg)](https://www.minecraft.net/)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.1--26.4.1-62B47A.svg)](https://www.minecraft.net/)
 [![Mod Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4.svg)](https://fabricmc.net/)
 [![CurseForge Downloads](https://img.shields.io/curseforge/dt/1918851?logo=curseforge&label=CurseForge&color=F16436)](https://www.curseforge.com/minecraft/mc-mods/pavelet)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/zennixze)
@@ -50,10 +50,17 @@ Pavelet is a Minecraft Fabric mod that works as a path generator and road builde
 
 ## Download & Installation
 
-Download the latest release from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/pavelet) or [GitHub Releases](https://github.com/zennixze/Pavelet/releases).
+Download the latest release from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/pavelet) or [GitHub Releases](https://github.com/zennixze/Pavelet/releases). Each release includes four JAR files covering all supported patches:
+
+| Minecraft Versions | File Suffix | Fabric Loader |
+| :--- | :--- | :--- |
+| `26.4`, `26.4.1` | `+26.4.x.jar` | `>=0.20.1` |
+| `26.3` | `+26.3.jar` | `>=0.19.3` |
+| `26.2` | `+26.2.jar` | `>=0.19.3` |
+| `26.1`, `26.1.1`, `26.1.2` | `+26.1.x.jar` | `>=0.19.3` |
 
 1. Install **Fabric Loader** and **Fabric API** for your game version.
-2. Put the downloaded `pavelet-*.jar` file into your `mods/` folder.
+2. Put the matching `pavelet-*.jar` file into your `mods/` folder.
 3. Launch the game or server. Installing Pavelet on both sides enables all features. Client-only installs run in Blueprint Mode on vanilla servers, and server-only installs still work for vanilla clients with tools and commands.
 
 ## Quick Start
@@ -161,26 +168,28 @@ Pavelet checks your inventory, Shulker Boxes, and Bundles upfront, then places b
 
 ## Requirements
 
-- **Minecraft**: `26.2`
-- **Fabric Loader**: `>=0.19.3`
-- **Fabric API**: For Minecraft 26.2
+- **Minecraft**: `26.1` to `26.4.1` (Fabric only; see the version table under **Download & Installation**)
+- **Fabric Loader**: `>=0.19.3` (`26.1` to `26.3`) or `>=0.20.1` (`26.4` to `26.4.1`)
+- **Fabric API**: Matching release for your game version
 - **Java**: `25` or higher
 - **Optional**: [Mod Menu](https://modrinth.com/mod/modmenu) (adds Title Screen config access; the in-game menu also works via `K` or `/pvl menu` without it) and Fabric Permissions API
 
 ## Building from Source
 
+Pavelet uses [Stonecutter](https://stonecutter.kikugie.dev/) to build all supported Minecraft targets from one codebase:
+
 ```bash
 git clone https://github.com/zennixze/Pavelet.git
 cd Pavelet
 
-# Build the mod JAR (output: build/libs/pavelet-1.0.0+26.2.jar)
-./gradlew build
+# Build all supported versions into build/libs/
+./gradlew chiseledBuild
 
-# Run unit tests
-./gradlew test
+# Run unit tests across all supported versions
+./gradlew chiseledTest
 
-# Run Fabric Client GameTest suite
-./gradlew runClientGameTest
+# Run Fabric Client GameTest suite for a specific target (e.g. 26.4.1)
+./gradlew :26.4.1:runClientGameTest
 ```
 
 ## Community & Support

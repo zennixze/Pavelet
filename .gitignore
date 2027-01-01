@@ -4,11 +4,12 @@ build/
 out/
 !gradle/wrapper/gradle-wrapper.jar
 
-# Fabric / Minecraft
+# Fabric / Minecraft / Stonecutter
 /run/
 /config/
 /.fabric/
 /crash-reports/
+versions/
 
 # Environment & Secrets
 .env

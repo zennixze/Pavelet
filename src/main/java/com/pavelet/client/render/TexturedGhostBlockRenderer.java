@@ -3,12 +3,19 @@ package com.pavelet.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.pavelet.config.PaveletConfig;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+//? if >=26.4 {
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+//?} else {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+*///?}
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.model.geom.builders.UVPair;
+//? if <26.2 {
+/*import net.minecraft.client.renderer.LevelRenderer;
+*///?}
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -36,9 +43,9 @@ import java.util.function.Predicate;
  * Renders semi-transparent textured 3D block holograms using each block's real Minecraft
  * {@link BlockStateModel} quads (honoring active resource packs, modded blocks, and biome tints).
  *
- * <p>Uses a strict two-phase snapshot architecture for MC 26.2 thread safety and Vulkan/Sodium/Iris
+ * <p>Uses a strict two-phase snapshot architecture for thread safety and Vulkan/Sodium/Iris
  * compatibility: world/light/tint data is extracted on the main thread during
- * {@code LevelExtractionEvents.AFTER_BLOCK_OUTLINE_EXTRACTION} and submitted as a single batched
+ * {@code AFTER_BLOCK_OUTLINE_EXTRACTION} and submitted as a single batched
  * translucent custom-geometry pass during {@code LevelRenderEvents.COLLECT_SUBMITS}.
  */
 public final class TexturedGhostBlockRenderer {
@@ -345,7 +352,11 @@ public final class TexturedGhostBlockRenderer {
         if (client.level == null) {
             return LightCoordsUtil.FULL_BRIGHT;
         }
+        //? if >=26.2 {
         int packed = LightCoordsUtil.getLightCoords(client.level, pos.above());
+        //?} else {
+        /*int packed = LevelRenderer.getLightCoords(client.level, pos.above());
+        *///?}
         int blockLight = Math.max((packed >> 4) & 0xF, MIN_HOLOGRAM_BLOCK_LIGHT);
         int skyLight = (packed >> 20) & 0xF;
         return (skyLight << 20) | (blockLight << 4);
@@ -368,7 +379,11 @@ public final class TexturedGhostBlockRenderer {
         return tints;
     }
 
-    private static void submitGhostBlocks(LevelRenderContext context) {
+    //? if >=26.4 {
+    private static void submitGhostBlocks(LevelSubmitContext context) {
+    //?} else {
+    /*private static void submitGhostBlocks(LevelRenderContext context) {
+    *///?}
         List<GhostBlockEntry> entries = extractedBlocks;
         List<TintedBlockEntry> tintedEntries = extractedTintedBlocks;
         boolean hasTextured = entries != null && !entries.isEmpty();
@@ -401,7 +416,11 @@ public final class TexturedGhostBlockRenderer {
     }
 
     private static void submitTexturedPass(
-            LevelRenderContext context,
+            //? if >=26.4 {
+            LevelSubmitContext context,
+            //?} else {
+            /*LevelRenderContext context,
+            *///?}
             List<GhostBlockEntry> entries,
             Vec3 cameraPos
     ) {
@@ -509,7 +528,11 @@ public final class TexturedGhostBlockRenderer {
     }
 
     private static void submitTintedPass(
-            LevelRenderContext context,
+            //? if >=26.4 {
+            LevelSubmitContext context,
+            //?} else {
+            /*LevelRenderContext context,
+            *///?}
             List<TintedBlockEntry> tintedEntries,
             Vec3 cameraPos
     ) {
@@ -716,12 +739,22 @@ public final class TexturedGhostBlockRenderer {
         float nx = 0.0f;
         float ny = 1.0f;
         float nz = 0.0f;
-        if (mat.shade() && quadDir != null) {
+        //? if >=26.3 {
+        Direction shadeDir = mat.shadeDirectionOverride() != null ? mat.shadeDirectionOverride() : quadDir;
+        if (shadeDir != null) {
+            Vector3fc unit = shadeDir.getUnitVec3f();
+            nx = unit.x();
+            ny = unit.y();
+            nz = unit.z();
+        }
+        //?} else {
+        /*if (mat.shade() && quadDir != null) {
             Vector3fc unit = quadDir.getUnitVec3f();
             nx = unit.x();
             ny = unit.y();
             nz = unit.z();
         }
+        *///?}
 
         int quadLight = applyLightEmission(entry.packedLight(), mat.lightEmission());
 

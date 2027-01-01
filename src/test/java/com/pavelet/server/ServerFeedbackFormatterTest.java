@@ -1,5 +1,6 @@
 package com.pavelet.server;
 
+import com.pavelet.TestCompat;
 import com.pavelet.economy.InventoryValidator;
 import com.pavelet.server.interaction.ServerFeedbackFormatter;
 import net.minecraft.SharedConstants;
@@ -53,15 +54,16 @@ class ServerFeedbackFormatterTest {
         assertTrue(text.contains("Clear Waypoints"));
 
         // Verify click actions exist in siblings
-        boolean hasStatusClick = comp.toFlatList().stream().anyMatch(c -> {
+        var flat = TestCompat.flattenComponent(comp);
+        boolean hasStatusClick = flat.stream().anyMatch(c -> {
             ClickEvent click = c.getStyle().getClickEvent();
             return click instanceof ClickEvent.RunCommand run && run.command().equals("/pvl status");
         });
-        boolean hasClearClick = comp.toFlatList().stream().anyMatch(c -> {
+        boolean hasClearClick = flat.stream().anyMatch(c -> {
             ClickEvent click = c.getStyle().getClickEvent();
             return click instanceof ClickEvent.RunCommand run && run.command().equals("/pvl clear");
         });
-        boolean hasHover = comp.toFlatList().stream().anyMatch(c -> c.getStyle().getHoverEvent() != null);
+        boolean hasHover = flat.stream().anyMatch(c -> c.getStyle().getHoverEvent() != null);
 
         assertTrue(hasStatusClick, "Should contain /pvl status ClickEvent");
         assertTrue(hasClearClick, "Should contain /pvl clear ClickEvent");
@@ -77,11 +79,12 @@ class ServerFeedbackFormatterTest {
         assertTrue(text.contains("3"));
         assertTrue(text.contains("Cancel"));
 
-        boolean hasCancelClick = comp.toFlatList().stream().anyMatch(c -> {
+        var flat = TestCompat.flattenComponent(comp);
+        boolean hasCancelClick = flat.stream().anyMatch(c -> {
             ClickEvent click = c.getStyle().getClickEvent();
             return click instanceof ClickEvent.RunCommand run && run.command().equals("/pvl cancel");
         });
-        boolean hasHover = comp.toFlatList().stream().anyMatch(c -> c.getStyle().getHoverEvent() != null);
+        boolean hasHover = flat.stream().anyMatch(c -> c.getStyle().getHoverEvent() != null);
 
         assertTrue(hasCancelClick, "Should contain /pvl cancel ClickEvent");
         assertTrue(hasHover, "Should contain HoverEvent");
@@ -97,7 +100,7 @@ class ServerFeedbackFormatterTest {
         assertTrue(text.contains("5 seconds"));
         assertTrue(text.contains("Cancel & Start"));
 
-        boolean hasConfirmClick = comp.toFlatList().stream().anyMatch(c -> {
+        boolean hasConfirmClick = TestCompat.flattenComponent(comp).stream().anyMatch(c -> {
             ClickEvent click = c.getStyle().getClickEvent();
             return click instanceof ClickEvent.RunCommand run && run.command().equals("/pvl confirm");
         });

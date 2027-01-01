@@ -1,5 +1,6 @@
 package com.pavelet.client.gui;
 
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PlacementZone;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -102,8 +103,8 @@ public final class PaletteRowRenderer {
                     rightX + blockBoxW + 3, palY, pickBtnW, 16,
                     Component.literal("🔍"),
                     b -> {
-                        if (!readOnly && screen.getMinecraftInstance() != null && screen.getMinecraftInstance().gui != null) {
-                            screen.getMinecraftInstance().gui.setScreen(new BlockPickerScreen(screen, pickedId -> {
+                        if (!readOnly && screen.getMinecraftInstance() != null) {
+                            ClientCompat.setScreen(screen.getMinecraftInstance(), new BlockPickerScreen(screen, pickedId -> {
                                 if (pIndex < screen.activePalette.size()) {
                                     PaletteEntry old = screen.activePalette.get(pIndex);
                                     screen.activePalette.set(pIndex, new PaletteEntry(pickedId, old.weight(), old.zone()));
@@ -116,7 +117,11 @@ public final class PaletteRowRenderer {
                     msgSupplier -> msgSupplier.get()
             ) {
                 @Override
-                protected void extractContents(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+                //? if >=26.4 {
+                protected void extractContents(GuiGraphicsExtractor extractor) {
+                //?} else {
+                /*protected void extractContents(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+                *///?}
                     this.extractDefaultSprite(extractor);
                     ItemStack stack = resolveRowIconStack(screen.activePalette, pIndex);
                     if (stack.isEmpty()) {
@@ -307,7 +312,7 @@ public final class PaletteRowRenderer {
         }
         for (PaletteIconSlot slot : screen.paletteIconSlots) {
             Button btn = slot.button();
-            if (btn == null || !btn.visible) {
+            if (!ClientCompat.isWidgetVisible(btn)) {
                 continue;
             }
             ItemStack stack = resolveRowIconStack(screen.activePalette, slot.paletteIndex());

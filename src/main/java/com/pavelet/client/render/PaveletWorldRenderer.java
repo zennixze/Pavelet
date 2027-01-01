@@ -7,6 +7,8 @@ import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.client.session.ClientActiveBuildState;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.compat.ClientCompat;
+import com.pavelet.compat.CommonCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.math.Point3d;
 import com.pavelet.data.attachment.PlayerPaveletData;
@@ -14,7 +16,11 @@ import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
 import com.pavelet.network.s2c.SyncCoopWaypointsPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.level.AbstractLevelRenderContext;
+//? if >=26.2 {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
+//?} else {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+*///?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -65,11 +71,17 @@ public final class PaveletWorldRenderer {
         }
         registered = true;
         TexturedGhostBlockRenderer.register();
-        // Emit gizmos during MC 26.2 main-thread extraction (before LevelExtractor.extractGizmos())
-        // so level/player reads stay thread-safe and gizmos drain into both live frames and screenshots.
+        // Emit gizmos during main-thread extraction so level/player reads stay thread-safe
+        // and gizmos drain into both live frames and screenshots.
+        //? if >=26.2 {
         LevelExtractionEvents.AFTER_BLOCK_OUTLINE_EXTRACTION.register(
                 (context, hitResult) -> render(context)
         );
+        //?} else {
+        /*LevelRenderEvents.AFTER_BLOCK_OUTLINE_EXTRACTION.register(
+                (context, hitResult) -> render(context)
+        );
+        *///?}
     }
 
     public static void updateCoopSession(SyncCoopWaypointsPayload payload) {
@@ -91,21 +103,35 @@ public final class PaveletWorldRenderer {
 
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
-        if (player == null || client.level == null || context == null || client.gameRenderer == null
-                || client.gameRenderer.mainCamera() == null || client.levelExtractor == null) {
+        if (player == null || client.level == null || context == null
+                || ClientCompat.getCameraPosition(client) == null) {
             return;
         }
+        //? if >=26.2 {
+        if (client.levelExtractor == null) {
+            return;
+        }
+        //?} else {
+        /*if (client.levelRenderer == null) {
+            return;
+        }
+        *///?}
 
         if (!ClientInteractionHandler.canUseClientInteraction(player)) {
             return;
         }
 
-        // Bind MC 26.2's main-thread extraction GizmoCollector explicitly so gizmos still route to
-        // LevelExtractor.extractGizmos() even when extract() is invoked outside Minecraft.runTick()
-        // (for example, Fabric Client GameTest screenshots or third-party secondary frame captures).
+        // Bind the per-frame GizmoCollector explicitly so gizmos still route properly
+        // even when extraction runs outside Minecraft.runTick() (e.g. GameTest screenshots).
+        //? if >=26.2 {
         try (var ignored = client.levelExtractor.collectPerFrameMainThreadGizmos()) {
             renderWithActiveCollector(client, player, context);
         }
+        //?} else {
+        /*try (var ignored = client.levelRenderer.collectPerFrameGizmos()) {
+            renderWithActiveCollector(client, player, context);
+        }
+        *///?}
     }
 
     private static void renderWithActiveCollector(
@@ -156,7 +182,10 @@ public final class PaveletWorldRenderer {
             int radius = data.radiusOverride() > 0 ? data.radiusOverride() : effectiveConfig.defaultRadius;
             double reachDistance = effectiveConfig.survivalReachDistance > 0.0
                     ? effectiveConfig.survivalReachDistance : REACH_DISTANCE;
-            Vec3 cameraPos = client.gameRenderer.mainCamera().position();
+            Vec3 cameraPos = ClientCompat.getCameraPosition(client);
+            if (cameraPos == null) {
+                return;
+            }
             Vec3 playerPos = player.position();
             int totalWp = waypoints.size();
 
@@ -285,7 +314,10 @@ public final class PaveletWorldRenderer {
         PaveletConfig effectiveConfig = PaveletServerState.getEffectiveConfig();
         double reachDistance = effectiveConfig.survivalReachDistance > 0.0
                 ? effectiveConfig.survivalReachDistance : REACH_DISTANCE;
-        Vec3 cameraPos = client.gameRenderer.mainCamera().position();
+        Vec3 cameraPos = ClientCompat.getCameraPosition(client);
+        if (cameraPos == null) {
+            return;
+        }
         Vec3 playerPos = player.position();
         double maxDistSq = MAX_RENDER_DISTANCE * MAX_RENDER_DISTANCE;
 
@@ -525,7 +557,7 @@ public final class PaveletWorldRenderer {
         for (int y = startY; y >= minY; y--) {
             mpos.setY(y);
             var state = level.getBlockState(mpos);
-            if (!state.isAir() && state.blocksMotion()) {
+            if (CommonCompat.blocksMotion(state, level, mpos)) {
                 return y;
             }
         }

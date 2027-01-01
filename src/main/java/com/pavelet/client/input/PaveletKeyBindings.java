@@ -8,6 +8,7 @@ import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
@@ -22,7 +23,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
@@ -63,72 +63,62 @@ public final class PaveletKeyBindings {
         initialized = true;
 
         KEY_MODIFIER_RADIUS = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.pavelet.modifier_radius",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_R,
-            CATEGORY
+                "key.pavelet.modifier_radius",
+                InputConstants.KEY_R,
+                CATEGORY
         ));
 
         KEY_CYCLE_PRESET_NEXT = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.cycle_preset_next",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_CYCLE_PRESET_PREV = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.cycle_preset_prev",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_RADIUS_INCREASE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.radius_increase",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_RADIUS_DECREASE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.radius_decrease",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_TOGGLE_PAVELET = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.toggle_pavelet",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_UNDO_WAYPOINT = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.undo_waypoint",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_REDO_WAYPOINT = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.redo_waypoint",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_CLEAR_WAYPOINTS = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.clear_waypoints",
-                InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 CATEGORY
         ));
 
         KEY_OPEN_MENU = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.pavelet.open_menu",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_K,
+                InputConstants.KEY_K,
                 CATEGORY
         ));
 
@@ -171,17 +161,17 @@ public final class PaveletKeyBindings {
             pendingOpenMenu = false;
             return;
         }
-        if (pendingOpenMenu && client.gui != null
-                && (client.gui.screen() == null || client.gui.screen() instanceof ChatScreen)) {
+        var activeScreen = ClientCompat.getScreen(client);
+        if (pendingOpenMenu && (activeScreen == null || activeScreen instanceof ChatScreen)) {
             pendingOpenMenu = false;
-            client.gui.setScreen(new PaveletPresetScreen(null));
+            ClientCompat.setScreen(client, new PaveletPresetScreen(null));
             return;
         }
 
         // Open Menu keybind works in all gamemodes (including Spectator) since viewing/changing settings is read-only to the world
         while (KEY_OPEN_MENU != null && KEY_OPEN_MENU.consumeClick()) {
-            if (client.gui != null && client.gui.screen() == null) {
-                client.gui.setScreen(new PaveletPresetScreen(null));
+            if (ClientCompat.getScreen(client) == null) {
+                ClientCompat.setScreen(client, new PaveletPresetScreen(null));
                 return;
             }
         }

@@ -2,18 +2,18 @@ package com.pavelet.gametest;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import static com.pavelet.gametest.GameTestSupport.TestConnectionHandle;
 import static com.pavelet.gametest.GameTestSupport.resetConfigDefaults;
 import static com.pavelet.gametest.GameTestSupport.syncPackets;
 
 /**
  * Main Fabric Client GameTest entrypoint for Pavelet.
- * Executes end-to-end tests inside a live Minecraft 26.2 client across:
+ * Executes end-to-end tests inside a live Minecraft client across:
  * 1. Session A: Main Menu & 4-Tab Native GUI + BlockPickerScreen
  * 2. Sessions B-E: Singleplayer Creative, Survival, Visual Blueprint Mode, and Lifecycle Safety
  * 3. Session G: Real in-process Dedicated Server remote locks, console reload, and reconnect handshake
@@ -32,7 +32,7 @@ public final class PaveletClientGameTest implements FabricClientGameTest {
         // 2. Sessions B, C, D, E: Singleplayer flat world
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             TestServerContext server = singleplayer.getServer();
-            TestServerConnection connection = singleplayer.getConnection();
+            TestConnectionHandle connection = TestConnectionHandle.fromSingleplayer(context, server, singleplayer);
             connection.waitForChunksRender();
             syncPackets(connection);
 

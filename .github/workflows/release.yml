@@ -28,59 +28,121 @@ jobs:
       - name: Validate tag and extract project metadata
         id: meta
         run: |
-          TAG_NAME="${GITHUB_REF_NAME}"
-          TAG_VERSION="${TAG_NAME#v}"
-          MOD_VERSION="$(grep -E '^mod_version=' gradle.properties | cut -d'=' -f2- | tr -d '\r')"
-          MC_VERSION="$(grep -E '^minecraft_version=' gradle.properties | cut -d'=' -f2- | tr -d '\r')"
-          FULL_VERSION="${MOD_VERSION}+${MC_VERSION}"
+          python3 - <<'PY'
+          import os, pathlib, sys, tomllib
 
-          if [ "${TAG_VERSION}" != "${FULL_VERSION}" ]; then
-            echo "::error::Tag '${TAG_NAME}' does not match '${FULL_VERSION}' (mod_version+minecraft_version in gradle.properties)"
-            exit 1
-          fi
+          tag_name = os.environ["GITHUB_REF_NAME"]
+          tag_version = tag_name[1:] if tag_name.startswith("v") else tag_name
 
-          IS_PRERELEASE="false"
-          if [[ "${FULL_VERSION}" == *-* ]]; then
-            IS_PRERELEASE="true"
-          fi
+          data = tomllib.loads(pathlib.Path("stonecutter.properties.toml").read_text(encoding="utf-8"))
+          mod_id = data["mod"]["id"]
+          mod_version = data["mod"]["version"]
+          publish_cfg = data.get("publish", {})
+          toml_modrinth_id = str(publish_cfg.get("modrinth_id", "")).strip()
 
-          {
-            echo "tag=${TAG_NAME}"
-            echo "mod_version=${MOD_VERSION}"
-            echo "mc_version=${MC_VERSION}"
-            echo "full_version=${FULL_VERSION}"
-            echo "prerelease=${IS_PRERELEASE}"
-          } >> "$GITHUB_OUTPUT"
+          if tag_version != mod_version:
+              print(f"::error::Tag '{tag_name}' does not match mod.version '{mod_version}' in stonecutter.properties.toml", file=sys.stderr)
+              sys.exit(1)
 
-      - name: Run unit tests and build release JARs
+          suffixes = []
+          all_releases = []
+          for key, value in data.items():
+              if isinstance(value, dict) and "mod" in value and "mc_suffix" in value["mod"]:
+                  suffixes.append(str(value["mod"]["mc_suffix"]))
+                  all_releases.extend(str(v) for v in value["mod"].get("mc_releases", []))
+
+          is_prerelease = "true" if "-" in mod_version else "false"
+          if len(all_releases) > 1:
+              mc_range_label = f"{all_releases[0]}-{all_releases[-1]}"
+          elif len(all_releases) == 1:
+              mc_range_label = all_releases[0]
+          else:
+              mc_range_label = f"{suffixes[0]}-{suffixes[-1]}" if len(suffixes) > 1 else (suffixes[0] if suffixes else "")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"tag={tag_name}\n")
+              out.write(f"mod_id={mod_id}\n")
+              out.write(f"mod_version={mod_version}\n")
+              out.write(f"mc_suffixes={' '.join(suffixes)}\n")
+              out.write(f"mc_range_label={mc_range_label}\n")
+              out.write(f"prerelease={is_prerelease}\n")
+              out.write(f"toml_modrinth_id={toml_modrinth_id}\n")
+          PY
+
+      - name: Run unit tests, compile GameTests, and build all release JARs
         run: |
           chmod +x gradlew
-          ./gradlew test build
+          ./gradlew chiseledCheck chiseledCompileGametest --max-workers=2
 
-      - name: Extract release notes from CHANGELOG.md
+      - name: Verify collected release JARs
+        env:
+          MOD_ID: ${{ steps.meta.outputs.mod_id }}
+          MOD_VERSION: ${{ steps.meta.outputs.mod_version }}
+          MC_SUFFIXES: ${{ steps.meta.outputs.mc_suffixes }}
+        run: |
+          for suffix in ${MC_SUFFIXES}; do
+            for artifact in "build/libs/${MOD_ID}-${MOD_VERSION}+${suffix}.jar" "build/libs/${MOD_ID}-${MOD_VERSION}+${suffix}-sources.jar"; do
+              if [ ! -f "${artifact}" ]; then
+                echo "::error::Expected release artifact missing: ${artifact}"
+                exit 1
+              fi
+            done
+          done
+          ls -lh build/libs/${MOD_ID}-${MOD_VERSION}+*.jar
+
+      - name: Extract release notes and build GitHub download table
         id: notes
         env:
-          FULL_VERSION: ${{ steps.meta.outputs.full_version }}
+          MOD_ID: ${{ steps.meta.outputs.mod_id }}
           MOD_VERSION: ${{ steps.meta.outputs.mod_version }}
         run: |
           python3 - <<'PY'
-          import os, re, pathlib
+          import os, re, pathlib, tomllib
 
-          candidates = [os.environ["FULL_VERSION"], os.environ["MOD_VERSION"]]
+          mod_id = os.environ["MOD_ID"]
+          mod_version = os.environ["MOD_VERSION"]
           changelog = pathlib.Path("CHANGELOG.md")
           notes_out = pathlib.Path("release_notes.md")
+          gh_notes_out = pathlib.Path("github_release_notes.md")
 
+          changelog_body = ""
           if changelog.exists():
               text = changelog.read_text(encoding="utf-8")
-              for version in candidates:
-                  pattern = rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
-                  match = re.search(pattern, text, flags=re.MULTILINE | re.DOTALL)
-                  if match and match.group(1).strip():
-                      notes_out.write_text(match.group(1).strip() + "\n", encoding="utf-8")
-                      break
+              pattern = rf"^## \[{re.escape(mod_version)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
+              match = re.search(pattern, text, flags=re.MULTILINE | re.DOTALL)
+              if match and match.group(1).strip():
+                  changelog_body = match.group(1).strip()
+                  notes_out.write_text(changelog_body + "\n", encoding="utf-8")
+
+          data = tomllib.loads(pathlib.Path("stonecutter.properties.toml").read_text(encoding="utf-8"))
+          rows = []
+          for key, value in data.items():
+              if isinstance(value, dict) and "mod" in value and "mc_suffix" in value["mod"]:
+                  suffix = str(value["mod"]["mc_suffix"])
+                  releases = [str(v) for v in value["mod"].get("mc_releases", [key])]
+                  loader = str(value.get("deps", {}).get("fabric_loader", ""))
+                  releases_str = ", ".join(f"`{v}`" for v in releases)
+                  jar_name = f"`{mod_id}-{mod_version}+{suffix}.jar`"
+                  loader_str = f"`>={loader}`" if loader else "-"
+                  rows.append((releases_str, jar_name, loader_str))
+
+          table_lines = [
+              "### Downloads",
+              "",
+              "| Minecraft Versions | File | Fabric Loader |",
+              "| :--- | :--- | :--- |",
+          ]
+          for releases_str, jar_name, loader_str in reversed(rows):
+              table_lines.append(f"| {releases_str} | {jar_name} | {loader_str} |")
+          table_md = "\n".join(table_lines)
+
+          if changelog_body:
+              gh_notes_out.write_text(f"{changelog_body}\n\n{table_md}\n", encoding="utf-8")
+          else:
+              gh_notes_out.write_text(f"{table_md}\n", encoding="utf-8")
           PY
 
-          if [ -s release_notes.md ]; then
+          if [ -s github_release_notes.md ]; then
             echo "has_notes=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_notes=false" >> "$GITHUB_OUTPUT"
@@ -90,27 +152,55 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ steps.meta.outputs.tag }}
+          MOD_ID: ${{ steps.meta.outputs.mod_id }}
           MOD_VERSION: ${{ steps.meta.outputs.mod_version }}
-          MC_VERSION: ${{ steps.meta.outputs.mc_version }}
-          FULL_VERSION: ${{ steps.meta.outputs.full_version }}
+          MC_SUFFIXES: ${{ steps.meta.outputs.mc_suffixes }}
+          MC_RANGE_LABEL: ${{ steps.meta.outputs.mc_range_label }}
           IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
           HAS_NOTES: ${{ steps.notes.outputs.has_notes }}
         run: |
-          ARGS=(
-            "${TAG_NAME}"
-            "build/libs/pavelet-${FULL_VERSION}.jar"
-            "build/libs/pavelet-${FULL_VERSION}-sources.jar"
-            --title "Pavelet ${MOD_VERSION} (Minecraft ${MC_VERSION})"
-          )
+          ARGS=("${TAG_NAME}")
+          for suffix in ${MC_SUFFIXES}; do
+            ARGS+=("build/libs/${MOD_ID}-${MOD_VERSION}+${suffix}.jar")
+            ARGS+=("build/libs/${MOD_ID}-${MOD_VERSION}+${suffix}-sources.jar")
+          done
+          ARGS+=(--title "Pavelet ${MOD_VERSION} (Minecraft ${MC_RANGE_LABEL})")
 
           if [ "${IS_PRERELEASE}" = "true" ]; then
             ARGS+=(--prerelease)
           fi
 
           if [ "${HAS_NOTES}" = "true" ]; then
-            ARGS+=(--notes-file release_notes.md)
+            ARGS+=(--notes-file github_release_notes.md)
           else
             ARGS+=(--generate-notes)
           fi
 
           gh release create "${ARGS[@]}"
+
+      - name: Publish to CurseForge
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          if [ -z "${CURSEFORGE_TOKEN}" ]; then
+            echo "CURSEFORGE_TOKEN secret is not configured; skipping CurseForge upload."
+            exit 0
+          fi
+          if [ -s release_notes.md ]; then
+            export RELEASE_CHANGELOG="$(cat release_notes.md)"
+          fi
+          ./gradlew chiseledPublishCurseforge --max-workers=1
+
+      - name: Publish to Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ secrets.MODRINTH_PROJECT_ID || vars.MODRINTH_PROJECT_ID || steps.meta.outputs.toml_modrinth_id }}
+        run: |
+          if [ -z "${MODRINTH_TOKEN}" ] || [ -z "${MODRINTH_PROJECT_ID}" ]; then
+            echo "MODRINTH_TOKEN or MODRINTH_PROJECT_ID is not configured; skipping Modrinth upload."
+            exit 0
+          fi
+          if [ -s release_notes.md ]; then
+            export RELEASE_CHANGELOG="$(cat release_notes.md)"
+          fi
+          ./gradlew chiseledPublishModrinth --max-workers=1

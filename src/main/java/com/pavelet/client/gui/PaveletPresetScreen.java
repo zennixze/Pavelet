@@ -2,6 +2,7 @@ package com.pavelet.client.gui;
 
 import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.network.PaveletServerState;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.data.preset.PaletteEntry;
 import com.pavelet.data.preset.PathPreset;
@@ -24,6 +25,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -150,8 +152,8 @@ public class PaveletPresetScreen extends Screen {
         return this.addRenderableWidget(widget);
     }
 
-    <T extends Renderable> T addRenderable(T renderable) {
-        return this.addRenderableOnly(renderable);
+    <T extends GuiEventListener & Renderable & NarratableEntry> T addRenderable(T renderable) {
+        return this.addRenderableWidget(renderable);
     }
 
     void refreshScreen() {
@@ -335,7 +337,7 @@ public class PaveletPresetScreen extends Screen {
         Component titleComp = Component.translatable("pavelet.config.title").append(statusBadge);
         int titleW = this.font.width(titleComp);
         int titleX = this.width / 2 - titleW / 2;
-        this.addRenderableOnly(new StringWidget(titleX, 6, titleW, 12, titleComp, this.font));
+        this.addRenderableWidget(new StringWidget(titleX, 6, titleW, 12, titleComp, this.font));
 
         int tabY = 22;
         int tabW = Math.max(68, Math.min(105, (this.width - 32) / 4));
@@ -383,7 +385,7 @@ public class PaveletPresetScreen extends Screen {
             case 2 -> PaveletGameplayTabHelper.initGameplayTab(this);
             case 3 -> PaveletMaterialTabHelper.initMaterialsTab(this.minecraft,
                     (selectedIndex >= 0 && selectedIndex < presets.size()) ? presets.get(selectedIndex) : null,
-                    this.font, this.width, this.height, this::addRenderableOnly);
+                    this.font, this.width, this.height, this::addRenderableWidget);
         }
 
         int bottomY = this.height - 24;
@@ -392,9 +394,7 @@ public class PaveletPresetScreen extends Screen {
         this.addRenderableWidget(Button.builder(
                 Component.translatableWithFallback("pavelet.gui.btn.save_apply", "Save & Apply"), b -> {
             PaveletScreenSaveHelper.saveAllSettings(this);
-            if (this.minecraft != null && this.minecraft.gui != null) {
-                this.minecraft.gui.setScreen(this.parent);
-            }
+            ClientCompat.setScreen(this.minecraft, this.parent);
         }).tooltip(Tooltip.create(Component.translatableWithFallback(
                 "pavelet.gui.btn.save_apply.tooltip",
                 "Save all configuration and preset changes to disk and apply immediately.")))
@@ -402,9 +402,7 @@ public class PaveletPresetScreen extends Screen {
 
         this.addRenderableWidget(Button.builder(
                 Component.translatableWithFallback("pavelet.gui.btn.cancel", "Cancel"), b -> {
-            if (this.minecraft != null && this.minecraft.gui != null) {
-                this.minecraft.gui.setScreen(this.parent);
-            }
+            ClientCompat.setScreen(this.minecraft, this.parent);
         }).tooltip(Tooltip.create(Component.translatableWithFallback(
                 "pavelet.gui.btn.cancel.tooltip",
                 "Discard all unsaved changes and return to previous screen.")))
@@ -413,25 +411,30 @@ public class PaveletPresetScreen extends Screen {
         // Subtle optional Ko-fi support link in the bottom-right corner (auto-compacts or hides on narrow widths)
         int cancelRight = this.width / 2 + 6 + bottomBtnW;
         int rightSpace = this.width - cancelRight - 14;
+        URI kofiUri = URI.create(KOFI_URL);
         if (rightSpace >= 50) {
             int kofiW = Math.min(54, rightSpace);
             this.addRenderableWidget(Button.builder(
                     PaveletMessages.styled("♥ ", ChatFormatting.LIGHT_PURPLE).append(PaveletMessages.styled("Ko-fi", ChatFormatting.WHITE)),
-                    ConfirmLinkScreen.confirmLink(this, KOFI_URL, true)
+                    ConfirmLinkScreen.confirmLink(this, kofiUri, true)
             ).tooltip(Tooltip.create(Component.translatable("pavelet.config.kofi.tooltip")))
                     .bounds(this.width - kofiW - 8, bottomY, kofiW, 18).build());
         } else if (rightSpace >= 20) {
             int kofiW = 20;
             this.addRenderableWidget(Button.builder(
                     PaveletMessages.styled("♥", ChatFormatting.LIGHT_PURPLE),
-                    ConfirmLinkScreen.confirmLink(this, KOFI_URL, true)
+                    ConfirmLinkScreen.confirmLink(this, kofiUri, true)
             ).tooltip(Tooltip.create(Component.translatable("pavelet.config.kofi.tooltip")))
                     .bounds(this.width - kofiW - 8, bottomY, kofiW, 18).build());
         }
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //? if >=26.4 {
+    public void extractRenderState(GuiGraphicsExtractor extractor) {
+    //?} else {
+    /*public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    *///?}
         if (activeTab == 0) {
             int leftWidth = Math.max(105, Math.min(145, this.width * 3 / 10));
             extractor.fill(leftWidth, 44, leftWidth + 1, this.height - 28, 0x55AAAAAA);
@@ -452,7 +455,11 @@ public class PaveletPresetScreen extends Screen {
 
         // Advance stratum so all native widgets render strictly above screen background fills
         extractor.nextStratum();
-        super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //? if >=26.4 {
+        super.extractRenderState(extractor);
+        //?} else {
+        /*super.extractRenderState(extractor, mouseX, mouseY, delta);
+        *///?}
 
         // Render palette 3D block icons in a dedicated post-widget stratum so 9-slice button sprites
         // and GUI batching mods (e.g. ImmediatelyFast / Iris) can never occlude the item icons

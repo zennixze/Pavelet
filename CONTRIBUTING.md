@@ -14,13 +14,17 @@ Thanks for your interest in contributing to Pavelet!
    git clone https://github.com/zennixze/Pavelet.git
    cd Pavelet
    ```
-2. Build the project and run unit tests:
+2. Build all supported Minecraft versions and run unit tests:
    ```bash
-   ./gradlew test build
+   ./gradlew chiseledCheck
    ```
-3. *(Optional)* Run the end-to-end Fabric Client GameTest suite (requires a graphical display):
+3. *(Optional)* Run the end-to-end Fabric Client GameTest suite for a target version (requires a graphical display):
    ```bash
-   ./gradlew runClientGameTest
+   ./gradlew :26.4.1:runClientGameTest
+   ```
+4. *(Optional)* Switch the active IDE target when editing version-specific code (switch back to `26.4.1` before committing):
+   ```bash
+   ./gradlew "Set active project to 26.4.1"
    ```
 
 > **Tip:** Do not hardcode `org.gradle.java.home` in the repository's `gradle.properties`. If your default system `JAVA_HOME` is not JDK 25, configure `org.gradle.java.home` in your personal `~/.gradle/gradle.properties` instead.
@@ -29,7 +33,8 @@ Thanks for your interest in contributing to Pavelet!
 
 - **Keep pull requests focused:** One bug fix or feature per PR makes reviews fast and clean.
 - **Code style:** Write all code, identifiers, comments, and commit messages in English. Keep changes modular and well-tested.
-- **Tests:** Add or update JUnit 5 unit tests under `src/test/java` for logic changes, and verify `./gradlew test` passes before opening a PR. For client UI, rendering, or gameplay changes, also run `./gradlew runClientGameTest` locally when possible.
+- **Tests:** Add or update JUnit 5 unit tests under `src/test/java` for logic changes, and verify `./gradlew chiseledCheck` passes before opening a PR. For client UI, rendering, or gameplay changes, also run `:26.4.1:runClientGameTest` (and other affected versions) locally when possible.
+- **Stonecutter VCS target:** Keep `stonecutter active "26.4.1"` active before committing so versioned preprocessor diffs stay clean.
 - **Documentation:** Update `README.md` and `CHANGELOG.md` (`[Unreleased]`) when adding or changing user-facing features, commands, or config options.
 - **Issues & Ideas:** Please use the Issue Templates for bug reports and feature requests, or start a thread in [GitHub Discussions](https://github.com/zennixze/Pavelet/discussions) for questions and custom preset sharing.
 

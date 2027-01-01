@@ -11,6 +11,7 @@ import com.pavelet.client.network.ClientPresetSyncHelper;
 import com.pavelet.client.network.PaveletServerState;
 import com.pavelet.client.session.BlueprintProgressTracker;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.compat.CommonCompat;
 import com.pavelet.data.attachment.PlayerPaveletData;
 import com.pavelet.data.preset.PathPreset;
 import com.pavelet.data.preset.PathPresetManager;
@@ -23,7 +24,6 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
@@ -136,19 +136,19 @@ public final class PaveletClientCommand {
                         .then(ClientCommands.literal("waypoint").executes(ctx -> executeLocalRedo(ctx.getSource()))))
                 .then(ClientCommands.literal("preset")
                         .then(ClientCommands.argument("preset", IdentifierArgument.id())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(
-                                        PathPresetManager.getAvailablePresetIds(true), builder))
+                                .suggests(CommonCompat.customSuggestions(builder -> CommonCompat.suggestResource(
+                                        PathPresetManager.getAvailablePresetIds(true), builder)))
                                 .executes(ctx -> executeLocalPreset(ctx.getSource(), ctx.getArgument("preset", Identifier.class)))))
                 .then(ClientCommands.literal("radius")
-                        .then(ClientCommands.argument("radius", IntegerArgumentType.integer(1, 5))
+                        .then(ClientCommands.argument("radius", CommonCompat.integerArgument(1, 5))
                                 .executes(ctx -> executeLocalRadius(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius")))))
                 .then(ClientCommands.literal("tool")
                         .executes(ctx -> executeLocalToolStatus(ctx.getSource()))
                         .then(ClientCommands.argument("target", IdentifierArgument.id())
-                                .suggests((ctx, builder) -> {
-                                    SharedSuggestionProvider.suggest(List.of("hand", "reset"), builder);
-                                    return SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), builder);
-                                })
+                                .suggests(CommonCompat.customSuggestions(builder -> {
+                                    CommonCompat.suggest(List.of("hand", "reset"), builder);
+                                    return CommonCompat.suggestResource(BuiltInRegistries.ITEM.keySet(), builder);
+                                }))
                                 .executes(PaveletClientCommand::executeLocalToolTarget)))
                 .then(ClientCommands.literal("status")
                         .executes(ctx -> executeLocalStatus(ctx.getSource())))

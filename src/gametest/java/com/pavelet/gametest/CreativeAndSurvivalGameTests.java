@@ -1,17 +1,18 @@
 package com.pavelet.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.pavelet.client.gui.PaveletPresetScreen;
 import com.pavelet.client.input.PaveletKeyBindings;
 import com.pavelet.client.interaction.ClientInteractionHandler;
 import com.pavelet.client.render.TexturedGhostBlockRenderer;
 import com.pavelet.client.session.ClientActiveBuildState;
 import com.pavelet.client.session.ClientWaypointSession;
+import com.pavelet.compat.ClientCompat;
 import com.pavelet.config.PaveletConfig;
 import com.pavelet.core.generator.PathBuildQueue;
 import com.pavelet.core.generator.PathBuildTask;
 import com.pavelet.economy.InventoryValidator;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.components.EditBox;
@@ -32,7 +33,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,7 +44,7 @@ import static com.pavelet.gametest.GameTestSupport.*;
 
 /**
  * Automates Session B (Creative: S-04 to S-06) and Session C (Survival: S-07 to S-10)
- * against a live Minecraft 26.2 client and integrated server.
+ * against a live Minecraft client and integrated server.
  */
 public final class CreativeAndSurvivalGameTests {
 
@@ -55,7 +55,7 @@ public final class CreativeAndSurvivalGameTests {
     public static void runCreativeAndSurvivalSuites(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         LOGGER.info("[Pavelet GameTest] === Starting Session B: Creative Gameplay ===");
@@ -77,7 +77,7 @@ public final class CreativeAndSurvivalGameTests {
     private static void testCreativeInteractionsScrollAndUndoRedo(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         prepareGrassArena(server, -24, 30, -24, 24, groundY);
@@ -99,7 +99,7 @@ public final class CreativeAndSurvivalGameTests {
         // S-04: Real right-click waypoint placement without flattening grass or raising off-hand shield
         BlockPos wp1 = new BlockPos(2, groundY, 0);
         teleportPlayerAndAim(context, server, connection, 0.5, groundY + 1, 0.5, wp1);
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         syncPackets(connection);
         context.waitTicks(2);
 
@@ -112,7 +112,7 @@ public final class CreativeAndSurvivalGameTests {
         // TOO_CLOSE (< 1.5 blocks) must be rejected
         BlockPos tooClose = new BlockPos(2, groundY, 1);
         lookAtBlockTop(context, tooClose);
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         syncPackets(connection);
         context.waitTicks(2);
         assertEquals(1, ClientWaypointSession.getInstance().size(), "Waypoint < 1.5 blocks away must be rejected");
@@ -121,7 +121,7 @@ public final class CreativeAndSurvivalGameTests {
         // Add waypoint #2 at valid distance
         BlockPos wp2 = new BlockPos(2, groundY, 3);
         lookAtBlockTop(context, wp2);
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         syncPackets(connection);
         context.waitTicks(2);
         assertEquals(2, ClientWaypointSession.getInstance().size(), "Valid RMB must add waypoint #2");
@@ -131,7 +131,7 @@ public final class CreativeAndSurvivalGameTests {
         context.waitTicks(2);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
         syncPackets(connection);
         context.waitTicks(2);
@@ -142,7 +142,7 @@ public final class CreativeAndSurvivalGameTests {
         sleepWallClock(350);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.getInput().releaseShift();
         syncPackets(connection);
         context.waitTicks(2);
@@ -155,7 +155,7 @@ public final class CreativeAndSurvivalGameTests {
         sleepWallClock(350);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.getInput().releaseShift();
         syncPackets(connection);
         context.waitTicks(2);
@@ -278,7 +278,7 @@ public final class CreativeAndSurvivalGameTests {
         context.waitForScreen(PaveletPresetScreen.class);
         clickButtonContaining(context, "Gameplay");
         context.runOnClient(client -> {
-            List<EditBox> boxes = getEditBoxes(client.gui.screen());
+            List<EditBox> boxes = getEditBoxes(ClientCompat.getScreen(client));
             assertTrue(!boxes.isEmpty(), "Gameplay page 1/2 must contain Tool EditBox");
             boxes.get(0).setValue("minecraft:diamond_shovel");
         });
@@ -316,7 +316,7 @@ public final class CreativeAndSurvivalGameTests {
         clickButtonContaining(context, "Invert Scroll Direction:");
         clickButtonContaining(context, "Gameplay");
         context.runOnClient(client -> {
-            List<EditBox> boxes = getEditBoxes(client.gui.screen());
+            List<EditBox> boxes = getEditBoxes(ClientCompat.getScreen(client));
             boxes.get(0).setValue("minecraft:wooden_shovel");
         });
         context.waitTick();
@@ -360,7 +360,7 @@ public final class CreativeAndSurvivalGameTests {
         context.getInput().scroll(1.0);
         context.waitTick();
         context.getInput().releaseShift();
-        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(null);
         assertEquals(presetBeforeGuiScroll,
                 context.computeOnClient(c -> ClientInteractionHandler.getPlayerData(c.player).activePreset()),
@@ -368,27 +368,27 @@ public final class CreativeAndSurvivalGameTests {
 
         // Open InventoryScreen (Creative/Survival inventory) -> Shift+Scroll must NOT change preset
         context.getInput().pressKey(options -> options.keyInventory);
-        context.waitFor(c -> c.gui.screen() != null, 40);
+        context.waitFor(c -> ClientCompat.getScreen(c) != null, 40);
         context.getInput().holdShift();
         context.waitTick();
         context.getInput().scroll(1.0);
         context.waitTick();
         context.getInput().releaseShift();
-        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(null);
         assertEquals(presetBeforeGuiScroll,
                 context.computeOnClient(c -> ClientInteractionHandler.getPlayerData(c.player).activePreset()),
                 "Scroll must not be intercepted by Pavelet while Inventory screen is open");
 
         // Open PauseScreen -> Shift+Scroll must NOT change preset
-        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(PauseScreen.class);
         context.getInput().holdShift();
         context.waitTick();
         context.getInput().scroll(1.0);
         context.waitTick();
         context.getInput().releaseShift();
-        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(null);
         assertEquals(presetBeforeGuiScroll,
                 context.computeOnClient(c -> ClientInteractionHandler.getPlayerData(c.player).activePreset()),
@@ -444,7 +444,7 @@ public final class CreativeAndSurvivalGameTests {
         clearHudLockout(context);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
         context.waitTicks(3);
         assertEquals(0, countBlocks(server, 1, 13, -3, 3, groundY, s -> !s.is(Blocks.GRASS_BLOCK)),
@@ -456,7 +456,7 @@ public final class CreativeAndSurvivalGameTests {
         sleepWallClock(250);
         context.getInput().holdShift();
         context.waitTick();
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
         waitUntilBuildCompletes(context, server, connection);
 
@@ -515,7 +515,7 @@ public final class CreativeAndSurvivalGameTests {
     private static void testSurvivalHudMaterialsAndProgressiveGuide(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         LOGGER.info("[Pavelet GameTest] S-07 & S-08: Survival HUD, Materials tab, Progressive deduction & 3D Active Guide");
@@ -660,7 +660,7 @@ public final class CreativeAndSurvivalGameTests {
     private static void testSurvivalPauseRestockAndCancel(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         LOGGER.info("[Pavelet GameTest] S-09: Pause on missing material, restock auto-resume & /pvl cancel");
@@ -766,7 +766,7 @@ public final class CreativeAndSurvivalGameTests {
     private static void testSurvivalToolBreakReplacementAndExhaustion(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             int groundY
     ) {
         LOGGER.info("[Pavelet GameTest] S-10: Tool breaking auto-replacement & exhaustion safety");
@@ -962,12 +962,12 @@ public final class CreativeAndSurvivalGameTests {
     static void placeWaypointByClick(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection,
+            TestConnectionHandle connection,
             double standX, int groundY, double standZ,
             BlockPos targetBlock
     ) {
         teleportPlayerAndAim(context, server, connection, standX, groundY + 1, standZ, targetBlock);
-        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         syncPackets(connection);
         context.waitTicks(2);
     }
@@ -975,15 +975,15 @@ public final class CreativeAndSurvivalGameTests {
     static void waitUntilBuildCompletes(
             ClientGameTestContext context,
             TestServerContext server,
-            TestServerConnection connection
+            TestConnectionHandle connection
     ) {
         UUID uuid = server.computeOnServer(s -> connection.getServerPlayer().getUUID());
-        server.waitFor(mcServer -> !PathBuildQueue.getInstance().hasActiveTask(uuid), 400);
+        waitForServerCondition(context, server, mcServer -> !PathBuildQueue.getInstance().hasActiveTask(uuid), 400);
         syncPackets(connection);
         context.waitTicks(3);
     }
 
-    static void giveStoneRoadKit(TestServerContext server, TestServerConnection connection) {
+    static void giveStoneRoadKit(TestServerContext server, TestConnectionHandle connection) {
         server.runOnServer(mcServer -> {
             ServerPlayer player = connection.getServerPlayer();
             player.getInventory().clearContent();
@@ -1000,7 +1000,7 @@ public final class CreativeAndSurvivalGameTests {
         });
     }
 
-    static int countStoneRoadMaterials(TestServerContext server, TestServerConnection connection) {
+    static int countStoneRoadMaterials(TestServerContext server, TestConnectionHandle connection) {
         return server.computeOnServer(mcServer -> {
             var inv = connection.getServerPlayer().getInventory();
             return InventoryValidator.countItem(inv, Items.COBBLESTONE)
