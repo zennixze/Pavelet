@@ -813,7 +813,7 @@ public final class CreativeAndSurvivalGameTests {
         assertEquals(0, ClientWaypointSession.getInstance().size(),
                 "Executing clickable [Clear Waypoints] command must clear active waypoints");
 
-        // Part 2: Mixed Grass (Shovel) + Stone (Pickaxe) terrain -> both 2-dur tools break & auto-swap to spares!
+        // Part 2: Mixed Grass (Shovel) + Stone (Pickaxe) terrain -> prioritizes highest-durability tools over low-durability ones!
         server.runOnServer(mcServer -> {
             ServerLevel level = mcServer.overworld();
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -827,15 +827,13 @@ public final class CreativeAndSurvivalGameTests {
             ServerPlayer player = connection.getServerPlayer();
             player.getInventory().clearContent();
 
-            ItemStack lowShovel = new ItemStack(Items.WOODEN_SHOVEL);
-            lowShovel.setDamageValue(lowShovel.getMaxDamage() - 2);
-            player.getInventory().setItem(0, lowShovel);
-
+            // Hold low-durability wooden shovel (59 dur) in slot 0, while Netherite Shovel (2031 dur) sits in slot 3
+            player.getInventory().setItem(0, new ItemStack(Items.WOODEN_SHOVEL));
             ItemStack lowPick = new ItemStack(Items.WOODEN_PICKAXE);
             lowPick.setDamageValue(lowPick.getMaxDamage() - 2);
             player.getInventory().setItem(1, lowPick);
-            player.getInventory().setItem(2, new ItemStack(Items.WOODEN_PICKAXE));
-            player.getInventory().setItem(3, new ItemStack(Items.WOODEN_SHOVEL));
+            player.getInventory().setItem(2, new ItemStack(Items.IRON_PICKAXE));
+            player.getInventory().setItem(3, new ItemStack(Items.NETHERITE_SHOVEL));
 
             player.getInventory().setItem(9, new ItemStack(Items.COBBLESTONE, 64));
             player.getInventory().setItem(10, new ItemStack(Items.STONE_BRICKS, 64));
@@ -852,23 +850,30 @@ public final class CreativeAndSurvivalGameTests {
         runPlayerCommand(server, "pvl confirm");
         waitUntilBuildCompletes(context, server, connection);
 
-        int[] toolsLeft = server.computeOnServer(mcServer -> {
+        int[] damages = server.computeOnServer(mcServer -> {
             ServerPlayer p = connection.getServerPlayer();
-            int shovels = 0;
-            int pickaxes = 0;
+            int woodenShovelDamage = -1;
+            int netheriteShovelDamage = -1;
+            int woodenPickDamage = -1;
+            int ironPickDamage = -1;
             for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
                 ItemStack st = p.getInventory().getItem(i);
-                if (st.is(Items.WOODEN_SHOVEL)) shovels++;
-                if (st.is(Items.WOODEN_PICKAXE)) pickaxes++;
+                if (st.is(Items.WOODEN_SHOVEL)) woodenShovelDamage = st.getDamageValue();
+                if (st.is(Items.NETHERITE_SHOVEL)) netheriteShovelDamage = st.getDamageValue();
+                if (st.is(Items.WOODEN_PICKAXE)) woodenPickDamage = st.getDamageValue();
+                if (st.is(Items.IRON_PICKAXE)) ironPickDamage = st.getDamageValue();
             }
-            return new int[]{shovels, pickaxes};
+            return new int[]{woodenShovelDamage, netheriteShovelDamage, woodenPickDamage, ironPickDamage};
         });
-        assertEquals(1, toolsLeft[0], "Low-durability shovel must break and spare shovel must remain");
-        assertEquals(1, toolsLeft[1], "Low-durability pickaxe must break on stone terrain and spare pickaxe must remain");
+        assertEquals(0, damages[0], "Lower-durability Wooden Shovel must remain untouched when Netherite Shovel is available");
+        assertTrue(damages[1] > 0, "Highest-durability Netherite Shovel must be worn directly from inventory");
+        assertTrue(damages[3] > 0, "Highest-durability Iron Pickaxe must be worn over 2-dur Wooden Pickaxe");
+        assertTrue(server.computeOnServer(s -> connection.getServerPlayer().getMainHandItem().is(Items.WOODEN_SHOVEL)),
+                "In-place tool selection must keep the player's bound Wooden Shovel untouched in main hand");
         assertTrue(countBlocks(server, 0, 14, -3, 3, groundY, s -> !s.is(Blocks.GRASS_BLOCK) && !s.is(Blocks.STONE)) >= 12,
-                "Path across mixed grass+stone terrain must complete seamlessly after auto-swap & tool replacement");
+                "Path across mixed grass+stone terrain must complete seamlessly using highest-durability tools");
 
-        // Part 3: Upfront durability rejection + Mid-build Tool Exhaustion clean stop WITHOUT spare Pickaxe on pure Stone terrain
+        // Part 3: Upfront durability rejection + Mid-build Tool Drop/Exhaustion -> PAUSE & AUTO-RESUME on restock
         server.runOnServer(mcServer -> {
             ServerLevel level = mcServer.overworld();
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -906,7 +911,7 @@ public final class CreativeAndSurvivalGameTests {
         assertTrue(chatContainsText(context, "Insufficient tool durability"),
                 "Upfront validation must reject confirm when pickaxe durability is insufficient");
 
-        // 3b. Add spare pickaxe to pass confirm in proximity mode, then drop spare mid-build -> dying pickaxe breaks & stops cleanly!
+        // 3b. Add spare pickaxe to pass confirm in proximity mode, then drop/remove spare mid-build -> dying pickaxe breaks & PAUSES cleanly!
         server.runOnServer(mcServer -> {
             PaveletConfig cfg = PaveletConfig.getInstance();
             cfg.survivalProximityMode = true;
@@ -925,6 +930,7 @@ public final class CreativeAndSurvivalGameTests {
         syncPackets(connection);
 
         // Immediately remove the full spare pickaxe wherever it sits (even if auto-swapped) so ONLY the 2-durability pickaxe remains!
+        UUID playerUuid = server.computeOnServer(s -> connection.getServerPlayer().getUUID());
         server.runOnServer(mcServer -> {
             ServerPlayer player = connection.getServerPlayer();
             for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
@@ -936,18 +942,46 @@ public final class CreativeAndSurvivalGameTests {
         });
         syncPackets(connection);
 
-        waitUntilBuildCompletes(context, server, connection);
+        waitForServerCondition(context, server, mcServer -> PathBuildQueue.getInstance().getActiveTask(playerUuid)
+                .map(t -> "pickaxes".equals(t.getPausedMissingToolType())).orElse(false), 120);
+        syncPackets(connection);
 
-        int placedBeforeExhaust = countBlocks(server, 0, 16, -4, 4, groundY, s -> !s.is(Blocks.STONE));
-        int remainingMatAfterExhaust = countStoneRoadMaterials(server, connection);
-        assertTrue(placedBeforeExhaust >= 2 && placedBeforeExhaust <= 5,
-                "Build must stop cleanly right after 2-durability pickaxe breaks with no spare, placed=" + placedBeforeExhaust);
+        int placedWhilePaused = countBlocks(server, 0, 16, -4, 4, groundY, s -> !s.is(Blocks.STONE));
+        int remainingMatWhilePaused = countStoneRoadMaterials(server, connection);
+        assertTrue(placedWhilePaused >= 2 && placedWhilePaused <= 5,
+                "Build must pause right after 2-durability pickaxe breaks with no spare, placed=" + placedWhilePaused);
+        assertTrue(server.computeOnServer(s -> PathBuildQueue.getInstance().hasActiveTask(playerUuid)),
+                "Active task must stay paused (not cancelled) when tool is exhausted or dropped");
+        assertTrue(ClientActiveBuildState.getInstance().isActive(),
+                "3D Active Build Guide must stay visible while paused for a missing tool");
+        assertEquals(initialMatBeforeExhaust - placedWhilePaused, remainingMatWhilePaused,
+                "Pausing on missing tool must leave zero lost materials");
+        String pausedHud = waitForHudContaining(context, "Paused: Missing", 60);
+        assertContains(pausedHud, "Pickaxes", "Pause Action Bar must name the missing tool type");
+
+        // 3c. Restock an Iron Pickaxe and walk along the route -> build auto-resumes and finishes cleanly!
+        server.runOnServer(mcServer -> {
+            PaveletConfig cfg = PaveletConfig.getInstance();
+            cfg.survivalBlocksPerSecond = 10;
+            PaveletConfig.save();
+            ServerPlayer player = connection.getServerPlayer();
+            player.getInventory().setItem(2, new ItemStack(Items.IRON_PICKAXE));
+        });
+        syncPackets(connection);
+
+        for (double walkX : new double[]{4.5, 8.5, 12.5, 14.5}) {
+            teleportPlayerAndAim(context, server, connection, walkX, groundY + 1, 0.5, null);
+            context.waitTicks(25);
+            if (!server.computeOnServer(s -> PathBuildQueue.getInstance().hasActiveTask(playerUuid))) {
+                break;
+            }
+        }
+        waitUntilBuildCompletes(context, server, connection);
         assertFalse(ClientActiveBuildState.getInstance().isActive(),
-                "3D Active Build Guide must clear cleanly when construction stops on tool exhaustion");
-        assertEquals(initialMatBeforeExhaust - placedBeforeExhaust, remainingMatAfterExhaust,
-                "Tool exhaustion stop must leave zero lost materials");
-        assertTrue(chatContainsText(context, "remaining") || getHudOverlayText(context).toLowerCase(Locale.ROOT).contains("remaining"),
-                "Tool exhaustion must notify player that no matching tool remains");
+                "3D Active Build Guide must clear once resumed build completes");
+        int placedAfterResume = countBlocks(server, 0, 16, -4, 4, groundY, s -> !s.is(Blocks.STONE));
+        assertTrue(placedAfterResume > placedWhilePaused + 5,
+                "Restoring a pickaxe must automatically resume and complete remaining path blocks");
 
         // Restore proximity mode default for subsequent suites
         server.runOnServer(mcServer -> {

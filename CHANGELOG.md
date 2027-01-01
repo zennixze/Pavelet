@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - **Mod Description**: Updated the mod metadata description in `fabric.mod.json` to match the Modrinth, CurseForge, and README tagline.
+- **Highest-Durability In-Place Tool Selection**: Survival tool wear now selects the matching tool with the largest remaining durability in your inventory (including Copper tools and Unbreakable tools) and wears it directly in place without displacing the item in your main hand (such as your bound Wooden Shovel), while keeping the same tool active until it breaks or leaves inventory.
+- **Pause & Auto-Resume for Missing Tools**: Dropping or breaking your last required tool mid-build now pauses construction with an Action Bar reminder (`Paused: Missing <Tool>`) and keeps the 3D build guide active, resuming automatically once you pick up or restock a matching tool.
+
+### Fixed
+- **Flexible Tool Durability Pooling (`requireCorrectToolType = false`)**: Fixed durability checks when `Require Correct Tool Type` is turned off so any digging or mining tool in your inventory (such as a Netherite Shovel or Diamond Pickaxe) counts toward the durability pool instead of restricting validation to the exact bound tool item (`wooden_shovel`).
 
 ## [1.0.0+26.2] - 2026-12-30
 

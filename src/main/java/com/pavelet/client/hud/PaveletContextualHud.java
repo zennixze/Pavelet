@@ -492,9 +492,9 @@ public final class PaveletContextualHud {
         if (summary.toolCosts() != null) {
             for (var toolEntry : summary.toolCosts().values()) {
                 if (!toolEntry.isSufficient()) {
-                    String typeName = toolEntry.toolType().substring(0, 1).toUpperCase(Locale.ROOT)
-                            + toolEntry.toolType().substring(1);
-                    deficitList.add(PaveletMessages.styled(typeName + " ", ChatFormatting.YELLOW)
+                    Component typeComp = ServerFeedbackFormatter.formatLocalizedToolType(toolEntry.toolType());
+                    deficitList.add(typeComp.copy().withStyle(ChatFormatting.YELLOW)
+                            .append(PaveletMessages.styled(" ", ChatFormatting.YELLOW))
                             .append(PaveletMessages.styled(toolEntry.deficit() + " dur", ChatFormatting.RED)));
                 }
             }

@@ -347,6 +347,7 @@ public class PathBuildQueue {
                 boolean complete = task.isComplete();
                 boolean cancelled = task.isCancelled();
                 Item pausedMissing = (!complete && !cancelled) ? task.getPausedMissingItem() : null;
+                String pausedMissingTool = (!complete && !cancelled) ? task.getPausedMissingToolType() : null;
 
                 if (complete || cancelled) {
                     ServerInteractionHandler.clearActiveBuildVisual(player);
@@ -367,6 +368,20 @@ public class PathBuildQueue {
                                 ChatFormatting.YELLOW,
                                 itemName,
                                 PaveletMessages.body("pavelet.hud.paused_missing_hint", "(Restock or /pvl cancel)", ChatFormatting.GRAY));
+                        player.sendSystemMessage(pausedMsg, true);
+                    }
+                } else if (pausedMissingTool != null) {
+                    long lastPauseTick = lastPauseNotifyTick.getOrDefault(playerId, Long.MIN_VALUE);
+                    if (lastPauseTick == Long.MIN_VALUE
+                            || (serverTickCounter - lastPauseTick) >= PAUSE_NOTIFY_INTERVAL_TICKS) {
+                        lastPauseNotifyTick.put(playerId, serverTickCounter);
+                        Component toolName = ServerFeedbackFormatter.formatLocalizedToolType(pausedMissingTool);
+                        Component pausedMsg = PaveletMessages.prefixed(
+                                "pavelet.hud.paused_missing_tool",
+                                "Paused: Missing %s %s",
+                                ChatFormatting.YELLOW,
+                                toolName,
+                                PaveletMessages.body("pavelet.hud.paused_missing_tool_hint", "(Equip/restock tool or /pvl cancel)", ChatFormatting.GRAY));
                         player.sendSystemMessage(pausedMsg, true);
                     }
                 } else {

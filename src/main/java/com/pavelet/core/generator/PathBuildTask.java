@@ -19,6 +19,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
@@ -159,6 +160,9 @@ public class PathBuildTask {
     private int cooldownTicks = 0;
     private volatile boolean cancelled = false;
     private volatile Item pausedMissingItem = null;
+    private volatile String pausedMissingToolType = null;
+    private String lastEquippedToolKey = null;
+    private ItemStack lastEquippedToolRef = null;
 
     protected PathBuildTask(Builder builder) {
         this.playerId = Objects.requireNonNull(builder.playerId, "playerId must not be null");
@@ -204,6 +208,7 @@ public class PathBuildTask {
         }
 
         this.pausedMissingItem = null;
+        this.pausedMissingToolType = null;
 
         PaveletConfig config = PaveletConfig.getInstance();
         boolean shouldConsumeDurability = config.consumeToolDurability;
@@ -222,10 +227,13 @@ public class PathBuildTask {
         ServerPlayer serverPlayer = player != null ? player :
                 (serverLevel != null && serverLevel.getServer() != null)
                         ? serverLevel.getServer().getPlayerList().getPlayer(playerId) : null;
+        boolean enforceToolChecks = !isCreative && isToolCheckEnforced(serverPlayer)
+                && (requireToolType || shouldConsumeDurability);
 
         while (!remainingPositions.isEmpty() && attemptedCount < budget && !cancelled) {
             BlockPos groundPos = selectNextPosition(
-                    world, serverLevel, serverPlayer, container, reachDistance, useProgressiveMaterials);
+                    world, serverLevel, serverPlayer, container, reachDistance,
+                    useProgressiveMaterials, enforceToolChecks, requireToolType, shouldConsumeDurability);
             if (groundPos == null) {
                 break;
             }
@@ -289,23 +297,34 @@ public class PathBuildTask {
 
                     boolean shouldWearTool = false;
                     if (!isCreative && requireToolType) {
-                        var requiredTag = ToolRequirementResolver.getRequiredToolTag(currentState, targetState);
+                        TagKey<Item> requiredTag = ToolRequirementResolver.getRequiredToolTag(currentState, targetState);
                         if (requiredTag != null) {
-                            if (serverPlayer != null) {
-                                activeTool = PathTaskToolHelper.ensureMatchingTool(serverPlayer, activeTool, currentState, targetState);
+                            String toolKey = requiredTag.location().getPath();
+                            if (enforceToolChecks) {
+                                ItemStack preferred = toolKey.equals(this.lastEquippedToolKey) ? this.lastEquippedToolRef : null;
+                                activeTool = acquireToolForTag(
+                                        serverPlayer, container, activeTool, currentState, targetState, requiredTag, preferred);
                                 if (activeTool == null) {
-                                    cancel(serverPlayer, world);
+                                    this.pausedMissingToolType = toolKey;
+                                    clearEquippedToolTracking();
                                     break;
                                 }
+                                recordEquippedTool(toolKey, activeTool);
                             }
                             shouldWearTool = shouldConsumeDurability && activeTool != null && !activeTool.isEmpty();
                         }
                     } else if (!isCreative && shouldConsumeDurability) {
-                        if (serverPlayer != null) {
-                            activeTool = PathTaskToolHelper.ensureMatchingBoundTool(serverPlayer, activeTool, boundToolId);
+                        if (enforceToolChecks) {
+                            String toolKey = ToolRequirementResolver.GENERIC_TOOL_TYPE;
+                            ItemStack preferred = toolKey.equals(this.lastEquippedToolKey) ? this.lastEquippedToolRef : null;
+                            activeTool = acquireAnyMiningTool(serverPlayer, container, activeTool, boundToolId, preferred);
                             if (activeTool == null) {
-                                cancel(serverPlayer, world);
+                                this.pausedMissingToolType = toolKey;
+                                clearEquippedToolTracking();
                                 break;
+                            }
+                            if (!activeTool.isEmpty()) {
+                                recordEquippedTool(toolKey, activeTool);
                             }
                             shouldWearTool = !activeTool.isEmpty();
                         } else if (activeTool != null && !activeTool.isEmpty()) {
@@ -341,22 +360,27 @@ public class PathBuildTask {
                 deductedItemsByPos.remove(groundPos);
                 attemptedCount++;
                 executedCount++;
-                toolStack = serverPlayer != null ? serverPlayer.getMainHandItem() : activeTool;
+                toolStack = activeTool;
 
+                boolean toolBrokenWithoutSpare = false;
                 if (woreTool && activeTool != null && activeTool.isEmpty() && serverPlayer != null) {
-                    boolean canContinue = PathTaskToolHelper.handlePostPlacementBreakage(
+                    ItemStack replacement = PathTaskToolHelper.findPostPlacementReplacement(
                             serverPlayer, activeTool, currentState, targetState,
                             requireToolType, boundToolId, !remainingPositions.isEmpty()
                     );
-                    toolStack = serverPlayer.getMainHandItem();
-                    if (!canContinue) {
-                        cancel(serverPlayer, world);
-                        break;
+                    if (replacement == null) {
+                        clearEquippedToolTracking();
+                        toolBrokenWithoutSpare = true;
+                    } else if (!replacement.isEmpty()) {
+                        this.lastEquippedToolRef = replacement;
+                        toolStack = replacement;
+                    } else {
+                        clearEquippedToolTracking();
                     }
                 }
 
                 if (buildMode == BuildMode.PROXIMITY) {
-                    cooldownTicks = tickCooldown;
+                    cooldownTicks = toolBrokenWithoutSpare ? 0 : tickCooldown;
                 }
             } else {
                 remainingPositions.remove(groundPos);
@@ -375,20 +399,82 @@ public class PathBuildTask {
         return executedCount;
     }
 
+    protected boolean isToolCheckEnforced(ServerPlayer serverPlayer) {
+        return serverPlayer != null;
+    }
+
+    protected ItemStack acquireToolForTag(
+            ServerPlayer serverPlayer,
+            Container container,
+            ItemStack activeTool,
+            BlockState currentState,
+            BlockState targetState,
+            TagKey<Item> requiredTag,
+            ItemStack preferredActiveTool
+    ) {
+        if (serverPlayer != null) {
+            return PathTaskToolHelper.selectBestToolForTag(
+                    serverPlayer, currentState, targetState, preferredActiveTool);
+        }
+        if (container == null) {
+            return null;
+        }
+        int slot = ToolRequirementResolver.findMatchingTool(container, requiredTag);
+        return slot >= 0 ? container.getItem(slot) : null;
+    }
+
+    protected ItemStack acquireAnyMiningTool(
+            ServerPlayer serverPlayer,
+            Container container,
+            ItemStack activeTool,
+            Identifier boundToolId,
+            ItemStack preferredActiveTool
+    ) {
+        if (serverPlayer != null) {
+            return PathTaskToolHelper.selectBestAnyTool(
+                    serverPlayer, boundToolId, preferredActiveTool);
+        }
+        if (boundToolId != null && !ToolRequirementResolver.isBoundToolDamageable(container, boundToolId)) {
+            return ItemStack.EMPTY;
+        }
+        if (container == null) {
+            return null;
+        }
+        int slot = ToolRequirementResolver.findMatchingAnyTool(container, boundToolId);
+        return slot >= 0 ? container.getItem(slot) : null;
+    }
+
+    private void recordEquippedTool(String toolKey, ItemStack equipped) {
+        this.lastEquippedToolKey = toolKey;
+        this.lastEquippedToolRef = equipped;
+    }
+
+    private void clearEquippedToolTracking() {
+        this.lastEquippedToolKey = null;
+        this.lastEquippedToolRef = null;
+    }
+
     private BlockPos selectNextPosition(
             LevelAccessor world,
             ServerLevel serverLevel,
             ServerPlayer serverPlayer,
             Container container,
             double reachDistance,
-            boolean useProgressiveMaterials
+            boolean useProgressiveMaterials,
+            boolean enforceToolChecks,
+            boolean requireToolType,
+            boolean shouldConsumeDurability
     ) {
+        boolean smartFilter = useProgressiveMaterials || enforceToolChecks;
         if (buildMode == BuildMode.PROXIMITY && serverPlayer != null) {
             return findClosestBuildableBlock(
-                    serverPlayer.position(), reachDistance, world, serverLevel, container, useProgressiveMaterials);
+                    serverPlayer.position(), reachDistance, world, serverLevel, container,
+                    useProgressiveMaterials, enforceToolChecks, requireToolType, shouldConsumeDurability);
         }
-        if (useProgressiveMaterials) {
-            return findNextBuildableBlock(world, serverLevel, container);
+        if (smartFilter) {
+            return findNextBuildableBlock(
+                    world, serverLevel, container,
+                    useProgressiveMaterials, enforceToolChecks, requireToolType, shouldConsumeDurability);
         }
         return remainingPositions.iterator().next();
     }
@@ -615,6 +701,10 @@ public class PathBuildTask {
         return pausedMissingItem;
     }
 
+    public String getPausedMissingToolType() {
+        return pausedMissingToolType;
+    }
+
     public synchronized void recordUpfrontDeductions(Map<BlockPos, Item> deductedByPos) {
         this.progressiveMaterialDeduction = false;
         this.deductedItemsByPos.clear();
@@ -717,14 +807,19 @@ public class PathBuildTask {
             LevelAccessor world,
             ServerLevel serverLevel,
             Container container,
-            boolean checkProgressiveMaterials
+            boolean checkProgressiveMaterials,
+            boolean enforceToolChecks,
+            boolean requireToolType,
+            boolean shouldConsumeDurability
     ) {
         BlockPos closestBuildable = null;
         double minBuildableDistSq = Double.MAX_VALUE;
         BlockPos closestFallback = null;
         double minFallbackDistSq = Double.MAX_VALUE;
         double reachSq = reachDistance * reachDistance;
+        boolean smartFilter = checkProgressiveMaterials || enforceToolChecks;
         Map<Item, Boolean> itemAvailability = checkProgressiveMaterials ? new HashMap<>() : null;
+        Map<String, Boolean> toolAvailability = enforceToolChecks ? new HashMap<>() : null;
 
         for (BlockPos pos : remainingPositions) {
             double distSq = Vec3.atCenterOf(pos).distanceToSqr(playerPos);
@@ -735,10 +830,12 @@ public class PathBuildTask {
                 minFallbackDistSq = distSq;
                 closestFallback = pos;
             }
-            if (!checkProgressiveMaterials) {
+            if (!smartFilter) {
                 continue;
             }
-            if (canExecuteWithoutMaterialBlock(pos, world, serverLevel, container, itemAvailability)) {
+            if (canExecuteBlockNow(pos, world, serverLevel, container,
+                    checkProgressiveMaterials, enforceToolChecks, requireToolType, shouldConsumeDurability,
+                    itemAvailability, toolAvailability)) {
                 if (closestBuildable == null || distSq < minBuildableDistSq) {
                     minBuildableDistSq = distSq;
                     closestBuildable = pos;
@@ -751,30 +848,42 @@ public class PathBuildTask {
     private BlockPos findNextBuildableBlock(
             LevelAccessor world,
             ServerLevel serverLevel,
-            Container container
+            Container container,
+            boolean checkProgressiveMaterials,
+            boolean enforceToolChecks,
+            boolean requireToolType,
+            boolean shouldConsumeDurability
     ) {
         if (remainingPositions.isEmpty()) {
             return null;
         }
-        Map<Item, Boolean> itemAvailability = new HashMap<>();
+        Map<Item, Boolean> itemAvailability = checkProgressiveMaterials ? new HashMap<>() : null;
+        Map<String, Boolean> toolAvailability = enforceToolChecks ? new HashMap<>() : null;
         BlockPos first = null;
         for (BlockPos pos : remainingPositions) {
             if (first == null) {
                 first = pos;
             }
-            if (canExecuteWithoutMaterialBlock(pos, world, serverLevel, container, itemAvailability)) {
+            if (canExecuteBlockNow(pos, world, serverLevel, container,
+                    checkProgressiveMaterials, enforceToolChecks, requireToolType, shouldConsumeDurability,
+                    itemAvailability, toolAvailability)) {
                 return pos;
             }
         }
         return first;
     }
 
-    private boolean canExecuteWithoutMaterialBlock(
+    private boolean canExecuteBlockNow(
             BlockPos pos,
             LevelAccessor world,
             ServerLevel serverLevel,
             Container container,
-            Map<Item, Boolean> itemAvailability
+            boolean checkProgressiveMaterials,
+            boolean enforceToolChecks,
+            boolean requireToolType,
+            boolean shouldConsumeDurability,
+            Map<Item, Boolean> itemAvailability,
+            Map<String, Boolean> toolAvailability
     ) {
         if (serverLevel != null && !serverLevel.hasChunkAt(pos)) {
             return true;
@@ -791,14 +900,38 @@ public class PathBuildTask {
                 || (!isCreative && !InventoryValidator.isSurvivalPlaceableTarget(targetState))) {
             return true;
         }
-        Item needed = InventoryValidator.getRequiredItem(currentState, targetState);
-        if (needed == null || needed == Items.AIR) {
-            return true;
+        if (checkProgressiveMaterials) {
+            Item needed = InventoryValidator.getRequiredItem(currentState, targetState);
+            if (needed != null && needed != Items.AIR) {
+                if (container == null) {
+                    return false;
+                }
+                if (!itemAvailability.computeIfAbsent(needed, item -> InventoryValidator.countItem(container, item) >= 1)) {
+                    return false;
+                }
+            }
         }
-        if (container == null) {
-            return false;
+        if (enforceToolChecks) {
+            if (requireToolType) {
+                TagKey<Item> tag = ToolRequirementResolver.getRequiredToolTag(currentState, targetState);
+                if (tag != null) {
+                    if (container == null) {
+                        return false;
+                    }
+                    String key = tag.location().getPath();
+                    return toolAvailability.computeIfAbsent(
+                            key, k -> ToolRequirementResolver.findMatchingTool(container, tag) >= 0);
+                }
+            } else if (shouldConsumeDurability && ToolRequirementResolver.isBoundToolDamageable(container, boundToolId)) {
+                if (container == null) {
+                    return false;
+                }
+                return toolAvailability.computeIfAbsent(
+                        ToolRequirementResolver.GENERIC_TOOL_TYPE,
+                        k -> ToolRequirementResolver.findMatchingAnyTool(container, boundToolId) >= 0);
+            }
         }
-        return itemAvailability.computeIfAbsent(needed, item -> InventoryValidator.countItem(container, item) >= 1);
+        return true;
     }
 
     public synchronized int executeBatch(ServerLevel world, ServerPlayer player, int budget) {
@@ -810,12 +943,16 @@ public class PathBuildTask {
     public synchronized void cancel() {
         this.cancelled = true;
         this.pausedMissingItem = null;
+        this.pausedMissingToolType = null;
+        clearEquippedToolTracking();
         commitCreativeHistoryIfNeeded(null);
     }
 
     public synchronized void cancel(ServerPlayer player, LevelAccessor world) {
         this.cancelled = true;
         this.pausedMissingItem = null;
+        this.pausedMissingToolType = null;
+        clearEquippedToolTracking();
         commitCreativeHistoryIfNeeded(world);
         refundRemainingMaterials(player, world);
     }

@@ -96,6 +96,8 @@
   "pavelet.hud.cancelled_personal_preset": "Preset pribadi dinonaktifkan oleh server.",
   "pavelet.hud.paused_missing_item": "Dijeda: Kurang %s %s",
   "pavelet.hud.paused_missing_hint": "(Isi ulang atau /pvl cancel)",
+  "pavelet.hud.paused_missing_tool": "Dijeda: Kurang %s %s",
+  "pavelet.hud.paused_missing_tool_hint": "(Ambil alat atau /pvl cancel)",
   "pavelet.hud.skipped_protected": "Beberapa posisi terlindungi atau telah diubah dilewati.",
   "pavelet.hud.skipped_protected_refund": "Beberapa posisi terlindungi atau telah diubah dilewati dan materialnya dikembalikan.",
   "pavelet.hud.skipped_unloaded": "Beberapa posisi di chunk belum dimuat dilewati.",
@@ -407,6 +409,7 @@
   "pavelet.gui.materials.tool.pickaxes": "Beliung",
   "pavelet.gui.materials.tool.axes": "Kapak",
   "pavelet.gui.materials.tool.hoes": "Cangkul",
+  "pavelet.gui.materials.tool.tools": "Alat",
   "pavelet.gui.materials.tool.generic": "Alat",
 
   "pavelet.gui.picker.title": "Pilih Blok Palet",

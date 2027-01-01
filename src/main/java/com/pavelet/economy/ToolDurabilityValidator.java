@@ -36,7 +36,7 @@ public final class ToolDurabilityValidator {
 
     /**
      * Pre-validates tool durability using either per-block tool tags (when requireCorrectToolType is true)
-     * or the player's bound tool durability pool (when requireCorrectToolType is false).
+     * or the pooled durability of any mining/bound tool in inventory (when requireCorrectToolType is false).
      */
     public static InventoryValidator.ToolDurabilityValidation validateToolDurability(
             LevelAccessor level, Container container,
@@ -89,10 +89,10 @@ public final class ToolDurabilityValidator {
                 return InventoryValidator.ToolDurabilityValidation.PASSED;
             }
             int available = container != null
-                    ? ToolRequirementResolver.countBoundToolDurability(container, effectiveBoundTool) : 0;
+                    ? ToolRequirementResolver.countAnyMiningToolDurability(container, effectiveBoundTool) : 0;
             int toolCount = container != null
-                    ? ToolRequirementResolver.countBoundTools(container, effectiveBoundTool) : 0;
-            String label = effectiveBoundTool.getPath().replace('_', ' ');
+                    ? ToolRequirementResolver.countAnyMiningTools(container, effectiveBoundTool) : 0;
+            String label = ToolRequirementResolver.GENERIC_TOOL_TYPE;
             var summary = new ToolRequirementResolver.ToolDurabilitySummary(label, mutations, available, toolCount);
             return new InventoryValidator.ToolDurabilityValidation(summary.isSufficient(), Map.of(label, summary));
         }

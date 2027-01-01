@@ -163,6 +163,15 @@ public final class ServerFeedbackFormatter {
         player.sendSystemMessage(createMaterialErrorChat(reqs), false);
     }
 
+    public static Component formatLocalizedToolType(String toolType) {
+        if (toolType == null || toolType.isBlank()) {
+            return Component.translatableWithFallback("pavelet.gui.materials.tool.generic", "Tool");
+        }
+        String lower = toolType.toLowerCase(Locale.ROOT);
+        String fallback = toolType.substring(0, 1).toUpperCase(Locale.ROOT) + toolType.substring(1);
+        return Component.translatableWithFallback("pavelet.gui.materials.tool." + lower, fallback);
+    }
+
     public static void sendDurabilityError(ServerPlayer player, Map<String, ToolRequirementResolver.ToolDurabilitySummary> summaries) {
         MutableComponent chat = PaveletMessages.error(
                 "pavelet.feedback.insufficient_durability_header",
@@ -171,19 +180,19 @@ public final class ServerFeedbackFormatter {
         int count = 0;
         for (var summary : summaries.values()) {
             if (!summary.isSufficient()) {
-                String typeName = summary.toolType().substring(0, 1).toUpperCase(Locale.ROOT)
-                        + summary.toolType().substring(1);
+                Component typeComp = formatLocalizedToolType(summary.toolType());
                 if (count > 0) {
                     bar.append(Component.literal(", ").withStyle(ChatFormatting.RED));
                 }
-                bar.append(PaveletMessages.styled(typeName + " " + summary.deficit() + " dur", ChatFormatting.RED));
+                bar.append(typeComp.copy().withStyle(ChatFormatting.RED))
+                        .append(PaveletMessages.styled(" " + summary.deficit() + " dur", ChatFormatting.RED));
                 chat.append("\n")
                         .append(Component.literal("  - ").withStyle(ChatFormatting.GRAY))
                         .append(PaveletMessages.body(
                                 "pavelet.feedback.missing_durability_line",
                                 "%s: %s durability missing (%s/%s)",
                                 ChatFormatting.GRAY,
-                                PaveletMessages.styled(typeName, ChatFormatting.YELLOW),
+                                typeComp.copy().withStyle(ChatFormatting.YELLOW),
                                 PaveletMessages.styled(String.valueOf(summary.deficit()), ChatFormatting.RED),
                                 summary.durabilityAvailable(),
                                 summary.durabilityNeeded()));

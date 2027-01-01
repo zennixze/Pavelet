@@ -105,8 +105,8 @@ class ToolDurabilityValidatorTest {
     }
 
     @Test
-    @DisplayName("requireCorrectToolType=false validates bound tool pool and grants 0 wear for non-damageable bound tool")
-    void testBoundToolDurabilityWhenRequireCorrectToolTypeFalse() {
+    @DisplayName("requireCorrectToolType=false pools any mining/digging tool (including netherite shovel when bound is wooden shovel) and grants 0 wear for non-damageable bound tool")
+    void testFlexibleToolDurabilityWhenRequireCorrectToolTypeFalse() {
         List<BlockPos> positions = new ArrayList<>();
         Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
         BlockState cobble = Blocks.COBBLESTONE.defaultBlockState();
@@ -116,25 +116,26 @@ class ToolDurabilityValidatorTest {
             targets.put(pos, cobble);
         }
 
-        // Case 1: Damageable bound tool (iron_shovel) with only 4 durability -> fails (needs 10)
+        // Case 1: Only a worn wooden shovel (4 dur) + unrelated sword -> fails (needs 10) with generic "tools" label
         SimpleContainer shortInv = new SimpleContainer(9);
-        ItemStack wornShovel = createDamageableTool(Items.IRON_SHOVEL, 250);
-        wornShovel.setDamageValue(246); // 4 left
+        ItemStack wornShovel = createDamageableTool(Items.WOODEN_SHOVEL, 59);
+        wornShovel.setDamageValue(55); // 4 left
         shortInv.setItem(0, wornShovel);
         shortInv.setItem(1, createDamageableTool(Items.DIAMOND_SWORD, 1561)); // unrelated sword must not be counted
 
-        var boundId = Identifier.fromNamespaceAndPath("minecraft", "iron_shovel");
+        var boundId = Identifier.fromNamespaceAndPath("minecraft", "wooden_shovel");
         var failRes = ToolDurabilityValidator.validateToolDurability(
                 null, shortInv, positions, targets, false, true, false, boundId);
         assertThat(failRes.passed()).isFalse();
+        assertThat(failRes.summaries()).containsKey(ToolRequirementResolver.GENERIC_TOOL_TYPE);
 
-        // Case 2: Spare iron_shovel brings pool to 14 -> passes
-        ItemStack spareShovel = createDamageableTool(Items.IRON_SHOVEL, 250);
-        spareShovel.setDamageValue(240); // 10 left
-        shortInv.setItem(2, spareShovel);
+        // Case 2: Adding a Netherite Shovel passes even though bound tool is wooden_shovel
+        shortInv.setItem(2, createDamageableTool(Items.NETHERITE_SHOVEL, 2031));
         var passRes = ToolDurabilityValidator.validateToolDurability(
                 null, shortInv, positions, targets, false, true, false, boundId);
         assertThat(passRes.passed()).isTrue();
+        assertThat(passRes.summaries().get(ToolRequirementResolver.GENERIC_TOOL_TYPE).durabilityAvailable())
+                .isEqualTo(2035);
 
         // Case 3: Non-damageable bound tool (stick) -> 0 durability required, always passes
         SimpleContainer stickInv = new SimpleContainer(9);

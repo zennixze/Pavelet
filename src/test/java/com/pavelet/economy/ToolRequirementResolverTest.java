@@ -5,6 +5,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Unit;
@@ -116,16 +117,43 @@ class ToolRequirementResolverTest {
     }
 
     @Test
-    @DisplayName("findMatchingTool returns slot of first matching tool with durability")
-    void testFindMatchingTool() {
+    @DisplayName("findMatchingTool prioritizes the matching tool with the largest remaining durability")
+    void testFindMatchingToolPrioritizesHighestDurability() {
         SimpleContainer inv = new SimpleContainer(9);
-        inv.setItem(0, new ItemStack(Items.STONE, 64));
+        inv.setItem(0, createDamageableTool(Items.WOODEN_SHOVEL, 59));
         inv.setItem(1, createDamageableTool(Items.IRON_PICKAXE, 250));
-        inv.setItem(2, createDamageableTool(Items.IRON_SHOVEL, 250));
+        ItemStack wornNetherite = createDamageableTool(Items.NETHERITE_SHOVEL, 2031);
+        wornNetherite.setDamageValue(100); // 1931 remaining
+        inv.setItem(2, wornNetherite);
+        inv.setItem(3, createDamageableTool(Items.DIAMOND_SHOVEL, 1561));
+        inv.setItem(4, createDamageableTool(Items.COPPER_SHOVEL, 190));
 
         assertThat(ToolRequirementResolver.findMatchingTool(inv, ItemTags.PICKAXES)).isEqualTo(1);
         assertThat(ToolRequirementResolver.findMatchingTool(inv, ItemTags.SHOVELS)).isEqualTo(2);
         assertThat(ToolRequirementResolver.findMatchingTool(inv, ItemTags.AXES)).isEqualTo(-1);
+
+        // Unbreakable tool beats even a full Netherite tool
+        ItemStack unbreakableWooden = createDamageableTool(Items.WOODEN_SHOVEL, 59);
+        unbreakableWooden.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        inv.setItem(5, unbreakableWooden);
+        assertThat(ToolRequirementResolver.findMatchingTool(inv, ItemTags.SHOVELS)).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("isAnyMiningTool accepts any shovel, pickaxe, axe, hoe (including copper) and excludes swords")
+    void testAnyMiningToolSelectionAndCopperSupport() {
+        SimpleContainer inv = new SimpleContainer(9);
+        inv.setItem(0, createDamageableTool(Items.WOODEN_SHOVEL, 59));
+        inv.setItem(1, createDamageableTool(Items.DIAMOND_SWORD, 1561)); // must be excluded
+        inv.setItem(2, createDamageableTool(Items.COPPER_PICKAXE, 190));
+        inv.setItem(3, createDamageableTool(Items.NETHERITE_SHOVEL, 2031));
+
+        var boundWooden = Identifier.fromNamespaceAndPath("minecraft", "wooden_shovel");
+        assertThat(ToolRequirementResolver.isMatchingTool(inv.getItem(2), ItemTags.PICKAXES)).isTrue();
+        assertThat(ToolRequirementResolver.findMatchingAnyTool(inv, boundWooden)).isEqualTo(3);
+        assertThat(ToolRequirementResolver.countAnyMiningTools(inv, boundWooden)).isEqualTo(3);
+        assertThat(ToolRequirementResolver.countAnyMiningToolDurability(inv, boundWooden))
+                .isEqualTo(59 + 190 + 2031);
     }
 
     @Test

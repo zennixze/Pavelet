@@ -663,4 +663,61 @@ class PathBuildTaskTest {
             throw new AssertionError("Failed to inspect undoStacks", e);
         }
     }
+
+    @Test
+    @DisplayName("Missing tool pauses task without cancelling, still builds blocks with available tools, and auto-resumes when tool is restored")
+    void testMissingToolPausesBuildsAvailableTerrainAndAutoResumes() {
+        BlockPos stonePos = new BlockPos(0, 64, 0);
+        BlockPos grassPos = new BlockPos(1, 64, 0);
+        world.setBlockState(stonePos, Blocks.STONE.defaultBlockState());
+        world.setBlockState(grassPos, Blocks.GRASS_BLOCK.defaultBlockState());
+
+        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
+        targets.put(stonePos, Blocks.COBBLESTONE.defaultBlockState());
+        targets.put(grassPos, Blocks.COBBLESTONE.defaultBlockState());
+
+        PathBuildTask task = new PathBuildTask(PathBuildTask.builder(playerId)
+                .positions(List.of(stonePos, grassPos))
+                .targetStates(targets)
+                .creative(false)
+                .buildMode(PathBuildTask.BuildMode.INSTANT)
+        ) {
+            @Override
+            protected boolean isToolCheckEnforced(ServerPlayer serverPlayer) {
+                return true;
+            }
+        };
+        task.enableProgressiveMaterialDeduction();
+
+        SimpleContainer inv = new SimpleContainer(36);
+        inv.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
+        ItemStack shovel = new ItemStack(Items.NETHERITE_SHOVEL);
+        shovel.set(DataComponents.MAX_DAMAGE, 2031);
+        shovel.set(DataComponents.DAMAGE, 0);
+        inv.setItem(1, shovel);
+        // Intentionally NO pickaxe in inventory!
+
+        // 1. Smart selection skips stonePos (missing pickaxe) and places grassPos using shovel, then pauses for pickaxes
+        int placed1 = task.executeBatch(world, inv, ItemStack.EMPTY, 10);
+        assertThat(placed1).isEqualTo(1);
+        assertThat(world.getBlockState(grassPos)).isEqualTo(Blocks.COBBLESTONE.defaultBlockState());
+        assertThat(world.getBlockState(stonePos)).isEqualTo(Blocks.STONE.defaultBlockState());
+        assertThat(task.isCancelled()).isFalse();
+        assertThat(task.isComplete()).isFalse();
+        assertThat(task.getPausedMissingToolType()).isEqualTo("pickaxes");
+        assertThat(InventoryValidator.countItem(inv, Items.COBBLESTONE)).isEqualTo(4); // zero material leaked for paused stonePos
+
+        // 2. Player picks up a pickaxe -> task auto-resumes, clears pause state, and finishes stonePos
+        ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
+        pickaxe.set(DataComponents.MAX_DAMAGE, 250);
+        pickaxe.set(DataComponents.DAMAGE, 0);
+        inv.setItem(2, pickaxe);
+
+        int placed2 = task.executeBatch(world, inv, ItemStack.EMPTY, 10);
+        assertThat(placed2).isEqualTo(1);
+        assertThat(task.getPausedMissingToolType()).isNull();
+        assertThat(task.isComplete()).isTrue();
+        assertThat(world.getBlockState(stonePos)).isEqualTo(Blocks.COBBLESTONE.defaultBlockState());
+        assertThat(InventoryValidator.countItem(inv, Items.COBBLESTONE)).isEqualTo(3);
+    }
 }

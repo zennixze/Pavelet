@@ -22,6 +22,9 @@ public final class ToolRequirementResolver {
     /** Effective durability sentinel for unbreakable tools (avoids int overflow when summing). */
     public static final int UNBREAKABLE_DURABILITY = 1_000_000;
 
+    /** Summary label key used when requireCorrectToolType is disabled and any mining tool is accepted. */
+    public static final String GENERIC_TOOL_TYPE = "tools";
+
     private ToolRequirementResolver() {}
 
     /**
@@ -71,8 +74,8 @@ public final class ToolRequirementResolver {
     }
 
     /**
-     * Finds the first inventory slot containing a tool matching the given tag
-     * with remaining durability > 0.
+     * Finds the inventory slot containing a tool matching the given tag
+     * with the largest remaining durability (> 0). Unbreakable tools take highest priority.
      *
      * @return slot index, or -1 if no matching tool found
      */
@@ -80,14 +83,20 @@ public final class ToolRequirementResolver {
         if (container == null || toolTag == null) {
             return -1;
         }
+        int bestSlot = -1;
+        int bestDurability = 0;
         int size = ContainerDeepScanner.getScannableSlotCount(container);
         for (int i = 0; i < size; i++) {
             ItemStack stack = container.getItem(i);
-            if (!stack.isEmpty() && isMatchingTool(stack, toolTag) && hasRemainingDurability(stack)) {
-                return i;
+            if (!stack.isEmpty() && isMatchingTool(stack, toolTag)) {
+                int remaining = getRemainingDurability(stack);
+                if (remaining > bestDurability) {
+                    bestDurability = remaining;
+                    bestSlot = i;
+                }
             }
         }
-        return -1;
+        return bestSlot;
     }
 
     /**
@@ -97,7 +106,7 @@ public final class ToolRequirementResolver {
         if (container == null || toolTag == null) {
             return 0;
         }
-        int total = 0;
+        long total = 0L;
         int size = ContainerDeepScanner.getScannableSlotCount(container);
         for (int i = 0; i < size; i++) {
             ItemStack stack = container.getItem(i);
@@ -105,7 +114,7 @@ public final class ToolRequirementResolver {
                 total += getRemainingDurability(stack);
             }
         }
-        return total;
+        return (int) Math.min(Integer.MAX_VALUE, total);
     }
 
     /** Counts the number of tools matching the given tag in the container. */
@@ -136,6 +145,7 @@ public final class ToolRequirementResolver {
         if (toolTag.equals(ItemTags.SHOVELS)) {
             return item == Items.WOODEN_SHOVEL
                     || item == Items.STONE_SHOVEL
+                    || item == Items.COPPER_SHOVEL
                     || item == Items.IRON_SHOVEL
                     || item == Items.GOLDEN_SHOVEL
                     || item == Items.DIAMOND_SHOVEL
@@ -144,6 +154,7 @@ public final class ToolRequirementResolver {
         if (toolTag.equals(ItemTags.PICKAXES)) {
             return item == Items.WOODEN_PICKAXE
                     || item == Items.STONE_PICKAXE
+                    || item == Items.COPPER_PICKAXE
                     || item == Items.IRON_PICKAXE
                     || item == Items.GOLDEN_PICKAXE
                     || item == Items.DIAMOND_PICKAXE
@@ -152,6 +163,7 @@ public final class ToolRequirementResolver {
         if (toolTag.equals(ItemTags.AXES)) {
             return item == Items.WOODEN_AXE
                     || item == Items.STONE_AXE
+                    || item == Items.COPPER_AXE
                     || item == Items.IRON_AXE
                     || item == Items.GOLDEN_AXE
                     || item == Items.DIAMOND_AXE
@@ -160,12 +172,30 @@ public final class ToolRequirementResolver {
         if (toolTag.equals(ItemTags.HOES)) {
             return item == Items.WOODEN_HOE
                     || item == Items.STONE_HOE
+                    || item == Items.COPPER_HOE
                     || item == Items.IRON_HOE
                     || item == Items.GOLDEN_HOE
                     || item == Items.DIAMOND_HOE
                     || item == Items.NETHERITE_HOE;
         }
         return false;
+    }
+
+    /**
+     * Checks whether a stack is any eligible digging/mining tool (shovel, pickaxe, axe, hoe, or damageable bound tool).
+     * Excludes unrelated damageable items such as swords, bows, or armor unless explicitly bound as the Pavelet tool.
+     */
+    public static boolean isAnyMiningTool(ItemStack stack, Identifier boundToolId) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (isMatchingTool(stack, ItemTags.SHOVELS)
+                || isMatchingTool(stack, ItemTags.PICKAXES)
+                || isMatchingTool(stack, ItemTags.AXES)
+                || isMatchingTool(stack, ItemTags.HOES)) {
+            return true;
+        }
+        return isMatchingBoundTool(stack, boundToolId) && isDamageableOrUnbreakable(stack);
     }
 
     /** Returns true if the stack has the UNBREAKABLE data component. */
@@ -241,29 +271,94 @@ public final class ToolRequirementResolver {
     }
 
     private static boolean isKnownVanillaToolItem(Item item) {
-        return item == Items.WOODEN_SHOVEL || item == Items.STONE_SHOVEL || item == Items.IRON_SHOVEL
-                || item == Items.GOLDEN_SHOVEL || item == Items.DIAMOND_SHOVEL || item == Items.NETHERITE_SHOVEL
-                || item == Items.WOODEN_PICKAXE || item == Items.STONE_PICKAXE || item == Items.IRON_PICKAXE
-                || item == Items.GOLDEN_PICKAXE || item == Items.DIAMOND_PICKAXE || item == Items.NETHERITE_PICKAXE
-                || item == Items.WOODEN_AXE || item == Items.STONE_AXE || item == Items.IRON_AXE
-                || item == Items.GOLDEN_AXE || item == Items.DIAMOND_AXE || item == Items.NETHERITE_AXE
-                || item == Items.WOODEN_HOE || item == Items.STONE_HOE || item == Items.IRON_HOE
-                || item == Items.GOLDEN_HOE || item == Items.DIAMOND_HOE || item == Items.NETHERITE_HOE;
+        return item == Items.WOODEN_SHOVEL || item == Items.STONE_SHOVEL || item == Items.COPPER_SHOVEL
+                || item == Items.IRON_SHOVEL || item == Items.GOLDEN_SHOVEL || item == Items.DIAMOND_SHOVEL
+                || item == Items.NETHERITE_SHOVEL
+                || item == Items.WOODEN_PICKAXE || item == Items.STONE_PICKAXE || item == Items.COPPER_PICKAXE
+                || item == Items.IRON_PICKAXE || item == Items.GOLDEN_PICKAXE || item == Items.DIAMOND_PICKAXE
+                || item == Items.NETHERITE_PICKAXE
+                || item == Items.WOODEN_AXE || item == Items.STONE_AXE || item == Items.COPPER_AXE
+                || item == Items.IRON_AXE || item == Items.GOLDEN_AXE || item == Items.DIAMOND_AXE
+                || item == Items.NETHERITE_AXE
+                || item == Items.WOODEN_HOE || item == Items.STONE_HOE || item == Items.COPPER_HOE
+                || item == Items.IRON_HOE || item == Items.GOLDEN_HOE || item == Items.DIAMOND_HOE
+                || item == Items.NETHERITE_HOE;
     }
 
-    /** Finds the first inventory slot containing the player's bound tool with remaining durability. */
+    /**
+     * Finds the inventory slot containing any eligible mining/bound tool with the largest remaining durability (> 0).
+     */
+    public static int findMatchingAnyTool(Container container, Identifier boundToolId) {
+        if (container == null) {
+            return -1;
+        }
+        int bestSlot = -1;
+        int bestDurability = 0;
+        int size = ContainerDeepScanner.getScannableSlotCount(container);
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = container.getItem(i);
+            if (isAnyMiningTool(stack, boundToolId)) {
+                int remaining = getRemainingDurability(stack);
+                if (remaining > bestDurability) {
+                    bestDurability = remaining;
+                    bestSlot = i;
+                }
+            }
+        }
+        return bestSlot;
+    }
+
+    /** Counts total remaining durability across all eligible mining/bound tools in the container. */
+    public static int countAnyMiningToolDurability(Container container, Identifier boundToolId) {
+        if (container == null) {
+            return 0;
+        }
+        long total = 0L;
+        int size = ContainerDeepScanner.getScannableSlotCount(container);
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = container.getItem(i);
+            if (isAnyMiningTool(stack, boundToolId)) {
+                total += getRemainingDurability(stack);
+            }
+        }
+        return (int) Math.min(Integer.MAX_VALUE, total);
+    }
+
+    /** Counts the number of eligible mining/bound tools in the container. */
+    public static int countAnyMiningTools(Container container, Identifier boundToolId) {
+        if (container == null) {
+            return 0;
+        }
+        int count = 0;
+        int size = ContainerDeepScanner.getScannableSlotCount(container);
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = container.getItem(i);
+            if (isAnyMiningTool(stack, boundToolId)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Finds the inventory slot containing the player's bound tool with the largest remaining durability (> 0). */
     public static int findMatchingBoundTool(Container container, Identifier boundToolId) {
         if (container == null || boundToolId == null) {
             return -1;
         }
+        int bestSlot = -1;
+        int bestDurability = 0;
         int size = ContainerDeepScanner.getScannableSlotCount(container);
         for (int i = 0; i < size; i++) {
             ItemStack stack = container.getItem(i);
-            if (isMatchingBoundTool(stack, boundToolId) && hasRemainingDurability(stack)) {
-                return i;
+            if (isMatchingBoundTool(stack, boundToolId)) {
+                int remaining = getRemainingDurability(stack);
+                if (remaining > bestDurability) {
+                    bestDurability = remaining;
+                    bestSlot = i;
+                }
             }
         }
-        return -1;
+        return bestSlot;
     }
 
     /** Counts total remaining durability across all stacks matching the player's bound tool. */
